@@ -43,6 +43,26 @@ struct Palette {
     }
 }
 
+/// Ids carry a version: a placed widget cannot change its configuration type.
+enum WidgetKind: String, CaseIterable, Identifiable {
+    case prayer, hijri, month, digital, analog, quran, adhkar, wisdom, tasbih, progress
+    var id: String { "naqsh2." + rawValue }
+    var title: String {
+        switch self {
+        case .prayer: return "مواقيت الصلاة"
+        case .hijri: return "التاريخ الهجري"
+        case .month: return "تقويم الشهر"
+        case .digital: return "ساعة رقمية"
+        case .analog: return "ساعة عقارب"
+        case .quran: return "آيات قرآنية"
+        case .adhkar: return "أذكار"
+        case .wisdom: return "حكم وأمثال"
+        case .tasbih: return "سبحة"
+        case .progress: return "تقدّم الوقت"
+        }
+    }
+}
+
 /// Everything a widget needs to draw itself.
 struct WidgetStyle {
     var settings: AppSettings
@@ -54,6 +74,11 @@ struct WidgetStyle {
         self.palette = Palette.resolve(theme, settings)
         let chosen = font == .app ? settings.font : font
         self.fontChoice = chosen == .app ? .amiri : chosen
+    }
+
+    /// Uses the theme picked for this widget in the app, if any.
+    init(kind: WidgetKind, settings: AppSettings = .load()) {
+        self.init(settings: settings, theme: settings.widgetThemes?[kind.rawValue] ?? .app)
     }
 
     func font(_ size: CGFloat, bold: Bool = false) -> Font {
@@ -130,31 +155,27 @@ struct ThemeBackground: View {
             LinearGradient(colors: [style.palette.top, style.palette.bottom],
                            startPoint: .top, endPoint: .bottom)
             if style.settings.pattern {
-                StarLattice(color: style.palette.accent.opacity(0.16))
+                StarLattice().stroke(style.palette.accent.opacity(0.11), lineWidth: 0.8)
             }
         }
     }
 }
 
-struct StarLattice: View {
-    let color: Color
+struct StarLattice: Shape {
     var tile: CGFloat = 46
 
-    var body: some View {
-        Canvas { context, size in
-            var path = Path()
-            var y: CGFloat = 0
-            while y <= size.height + tile {
-                var x: CGFloat = 0
-                while x <= size.width + tile {
-                    StarLattice.addStar(to: &path, center: CGPoint(x: x, y: y), radius: tile * 0.5)
-                    x += tile
-                }
-                y += tile
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        var y: CGFloat = 0
+        while y <= rect.height + tile {
+            var x: CGFloat = 0
+            while x <= rect.width + tile {
+                StarLattice.addStar(to: &path, center: CGPoint(x: x, y: y), radius: tile * 0.5)
+                x += tile
             }
-            context.stroke(path, with: .color(color), lineWidth: 0.8)
+            y += tile
         }
-        .mask(LinearGradient(colors: [.black.opacity(0.15), .black], startPoint: .topLeading, endPoint: .bottomTrailing))
+        return path
     }
 
     static func addStar(to path: inout Path, center: CGPoint, radius: CGFloat) {

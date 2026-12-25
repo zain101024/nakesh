@@ -12,7 +12,7 @@
 `brew install xcodegen && xcodegen generate && open Naqsh.xcodeproj`
 
 ## المزامنة بين التطبيق والويدجز
-تعتمد على App Group. لو أداة التوقيع لا تدعمها، اختر الثيم والمدينة من «تعديل الويدجت» مباشرة.
+تعتمد على App Group. لو أداة التوقيع لا تدعمها، تعمل الويدجز بالإعدادات الأساسية.
 
 ## الخطوط
 Amiri وAref Ruqaa وReem Kufi برخصة SIL OFL، ونصوص الرخص في مجلد `Fonts`.

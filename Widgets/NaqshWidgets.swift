@@ -10,32 +10,12 @@ struct NaqshWidgetBundle: WidgetBundle {
         MonthWidget()
         DigitalWidget()
         AnalogWidget()
-        QuoteWidget()
+        QuranWidget()
+        AdhkarWidget()
+        WisdomWidget()
         TasbihWidget()
         ProgressWidget()
     }
-}
-
-// MARK: - Per-widget options
-
-struct StyleIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "الشكل"
-    @Parameter(title: "الثيم", default: .app) var theme: ThemeChoice
-    @Parameter(title: "الخط", default: .app) var font: FontChoice
-}
-
-struct PrayerIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "المواقيت"
-    @Parameter(title: "المدينة", default: .app) var city: CityChoice
-    @Parameter(title: "الثيم", default: .app) var theme: ThemeChoice
-    @Parameter(title: "الخط", default: .app) var font: FontChoice
-}
-
-struct QuoteIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "النصوص"
-    @Parameter(title: "المحتوى", default: .quran) var category: QuoteCategory
-    @Parameter(title: "الثيم", default: .app) var theme: ThemeChoice
-    @Parameter(title: "الخط", default: .app) var font: FontChoice
 }
 
 // MARK: - Entries and timelines
@@ -43,21 +23,34 @@ struct QuoteIntent: WidgetConfigurationIntent {
 struct NaqshEntry: TimelineEntry {
     let date: Date
     var style = WidgetStyle()
-    var city: CityChoice = .app
     var category: QuoteCategory = .quran
 }
 
 enum Schedule {
-    case minutely, halfHourly, daily, once
+    case minutely, halfHourly, daily, prayer, quotes
 
-    func dates(from now: Date) -> [Date] {
+    func dates(from now: Date, settings: AppSettings) -> [Date] {
         let cal = Calendar(identifier: .gregorian)
         switch self {
-        case .once:
-            return [now]
+        case .quotes:
+            let slot = floor(now.timeIntervalSince1970 / 14400)
+            return [now] + (1...6).map { Date(timeIntervalSince1970: (slot + Double($0)) * 14400) }
+        case .prayer:
+            let place = settings.place()
+            var local = cal
+            local.timeZone = place.timeZone
+            let midnight = local.startOfDay(for: now)
+            var dates = [now]
+            for offset in 0...1 {
+                guard let day = local.date(byAdding: .day, value: offset, to: midnight) else { continue }
+                if day > now { dates.append(day) }
+                let times = PrayerEngine.times(on: day.addingTimeInterval(12 * 3600), place: place, settings: settings)
+                for item in times where item.kind != .sunrise && item.date > now { dates.append(item.date) }
+            }
+            return dates.sorted()
         case .minutely:
             let start = cal.dateInterval(of: .minute, for: now)?.start ?? now
-            return (0..<120).map { start.addingTimeInterval(Double($0) * 60) }
+            return (0..<60).map { start.addingTimeInterval(Double($0) * 60) }
         case .halfHourly:
             return (0..<24).map { now.addingTimeInterval(Double($0) * 1800) }
         case .daily:
@@ -67,75 +60,28 @@ enum Schedule {
     }
 }
 
-struct StyleProvider: AppIntentTimelineProvider {
-    let schedule: Schedule
+/// Static configurations only: widgets built on AppIntentConfiguration stay frozen on
+/// their placeholder when the app is re-signed outside the App Store.
+struct NaqshProvider: TimelineProvider {
+    let kind: WidgetKind
+    var schedule: Schedule = .daily
+    var category: QuoteCategory = .quran
 
-    func placeholder(in context: Context) -> NaqshEntry { NaqshEntry(date: Date()) }
+    func placeholder(in context: Context) -> NaqshEntry { entry(Date()) }
 
-    func snapshot(for configuration: StyleIntent, in context: Context) async -> NaqshEntry {
-        entry(Date(), configuration)
+    func getSnapshot(in context: Context, completion: @escaping (NaqshEntry) -> Void) {
+        completion(entry(Date()))
     }
 
-    func timeline(for configuration: StyleIntent, in context: Context) async -> Timeline<NaqshEntry> {
-        let entries = schedule.dates(from: Date()).map { entry($0, configuration) }
-        return Timeline(entries: entries, policy: .atEnd)
+    func getTimeline(in context: Context, completion: @escaping (Timeline<NaqshEntry>) -> Void) {
+        let style = WidgetStyle(kind: kind)
+        let dates = schedule.dates(from: Date(), settings: style.settings)
+        let entries = dates.map { NaqshEntry(date: $0, style: style, category: category) }
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 
-    private func entry(_ date: Date, _ c: StyleIntent) -> NaqshEntry {
-        NaqshEntry(date: date, style: WidgetStyle(theme: c.theme, font: c.font))
-    }
-}
-
-struct PrayerProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> NaqshEntry { NaqshEntry(date: Date()) }
-
-    func snapshot(for configuration: PrayerIntent, in context: Context) async -> NaqshEntry {
-        entry(Date(), configuration)
-    }
-
-    func timeline(for configuration: PrayerIntent, in context: Context) async -> Timeline<NaqshEntry> {
-        let now = Date()
-        let settings = AppSettings.load()
-        let place = settings.place(for: configuration.city)
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = place.timeZone
-        let midnight = cal.startOfDay(for: now)
-        var dates = [now]
-        for offset in 0...1 {
-            guard let day = cal.date(byAdding: .day, value: offset, to: midnight) else { continue }
-            if day > now { dates.append(day) }
-            let noon = day.addingTimeInterval(12 * 3600)
-            let times = PrayerEngine.times(on: noon, place: place, settings: settings)
-            dates += times.filter { $0.kind != .sunrise && $0.date > now }.map(\.date)
-        }
-        dates.sort()
-        return Timeline(entries: dates.map { entry($0, configuration) }, policy: .atEnd)
-    }
-
-    private func entry(_ date: Date, _ c: PrayerIntent) -> NaqshEntry {
-        NaqshEntry(date: date, style: WidgetStyle(theme: c.theme, font: c.font), city: c.city)
-    }
-}
-
-struct QuoteProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> NaqshEntry { NaqshEntry(date: Date()) }
-
-    func snapshot(for configuration: QuoteIntent, in context: Context) async -> NaqshEntry {
-        entry(Date(), configuration)
-    }
-
-    func timeline(for configuration: QuoteIntent, in context: Context) async -> Timeline<NaqshEntry> {
-        let now = Date()
-        let slot = floor(now.timeIntervalSince1970 / 14400)
-        var dates = [now]
-        for i in 1...6 {
-            dates.append(Date(timeIntervalSince1970: (slot + Double(i)) * 14400))
-        }
-        return Timeline(entries: dates.map { entry($0, configuration) }, policy: .atEnd)
-    }
-
-    private func entry(_ date: Date, _ c: QuoteIntent) -> NaqshEntry {
-        NaqshEntry(date: date, style: WidgetStyle(theme: c.theme, font: c.font), category: c.category)
+    private func entry(_ date: Date) -> NaqshEntry {
+        NaqshEntry(date: date, style: WidgetStyle(kind: kind), category: category)
     }
 }
 
@@ -171,7 +117,7 @@ extension View {
 
 struct PrayerWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "prayer", intent: PrayerIntent.self, provider: PrayerProvider()) { entry in
+        StaticConfiguration(kind: WidgetKind.prayer.id, provider: NaqshProvider(kind: .prayer, schedule: .prayer)) { entry in
             PrayerWidgetView(entry: entry)
         }
         .configurationDisplayName("مواقيت الصلاة")
@@ -185,7 +131,7 @@ struct PrayerWidgetView: View {
     let entry: NaqshEntry
 
     var body: some View {
-        let place = entry.style.settings.place(for: entry.city)
+        let place = entry.style.settings.place()
         Group {
             if family.isAccessory {
                 accessory(place)
@@ -243,7 +189,7 @@ struct PrayerWidgetView: View {
 
 struct HijriWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "hijri", intent: StyleIntent.self, provider: StyleProvider(schedule: .daily)) { entry in
+        StaticConfiguration(kind: WidgetKind.hijri.id, provider: NaqshProvider(kind: .hijri)) { entry in
             HijriWidgetView(entry: entry)
         }
         .configurationDisplayName("التاريخ الهجري")
@@ -293,7 +239,7 @@ struct HijriWidgetView: View {
 
 struct MonthWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "month", intent: StyleIntent.self, provider: StyleProvider(schedule: .daily)) { entry in
+        StaticConfiguration(kind: WidgetKind.month.id, provider: NaqshProvider(kind: .month)) { entry in
             MonthWidgetView(entry: entry)
         }
         .configurationDisplayName("تقويم الشهر")
@@ -315,7 +261,7 @@ struct MonthWidgetView: View {
 
 struct DigitalWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "digital", intent: StyleIntent.self, provider: StyleProvider(schedule: .minutely)) { entry in
+        StaticConfiguration(kind: WidgetKind.digital.id, provider: NaqshProvider(kind: .digital, schedule: .minutely)) { entry in
             DigitalWidgetView(entry: entry)
         }
         .configurationDisplayName("ساعة رقمية")
@@ -335,7 +281,7 @@ struct DigitalWidgetView: View {
 
 struct AnalogWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "analog", intent: StyleIntent.self, provider: StyleProvider(schedule: .minutely)) { entry in
+        StaticConfiguration(kind: WidgetKind.analog.id, provider: NaqshProvider(kind: .analog, schedule: .minutely)) { entry in
             AnalogClockView(date: entry.date, style: entry.style)
                 .naqshWidget(entry.style, accessory: false)
         }
@@ -347,13 +293,35 @@ struct AnalogWidget: Widget {
 
 // MARK: - Quotes
 
-struct QuoteWidget: Widget {
+struct QuranWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "quote", intent: QuoteIntent.self, provider: QuoteProvider()) { entry in
+        StaticConfiguration(kind: WidgetKind.quran.id, provider: NaqshProvider(kind: .quran, schedule: .quotes, category: .quran)) { entry in
             QuoteWidgetView(entry: entry)
         }
-        .configurationDisplayName("آيات وأذكار")
-        .description("المس الزر لتغيير النص.")
+        .configurationDisplayName("آيات قرآنية")
+        .description("يتجدد كل أربع ساعات.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+    }
+}
+
+struct AdhkarWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.adhkar.id, provider: NaqshProvider(kind: .adhkar, schedule: .quotes, category: .adhkar)) { entry in
+            QuoteWidgetView(entry: entry)
+        }
+        .configurationDisplayName("أذكار")
+        .description("يتجدد كل أربع ساعات.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+    }
+}
+
+struct WisdomWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.wisdom.id, provider: NaqshProvider(kind: .wisdom, schedule: .quotes, category: .wisdom)) { entry in
+            QuoteWidgetView(entry: entry)
+        }
+        .configurationDisplayName("حكم وأمثال")
+        .description("يتجدد كل أربع ساعات.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
     }
 }
@@ -385,7 +353,7 @@ struct QuoteWidgetView: View {
 
 struct TasbihWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "tasbih", intent: StyleIntent.self, provider: StyleProvider(schedule: .daily)) { entry in
+        StaticConfiguration(kind: WidgetKind.tasbih.id, provider: NaqshProvider(kind: .tasbih)) { entry in
             TasbihWidgetView(entry: entry)
         }
         .configurationDisplayName("سبحة")
@@ -425,7 +393,7 @@ struct TasbihWidgetView: View {
 
 struct ProgressWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "progress", intent: StyleIntent.self, provider: StyleProvider(schedule: .halfHourly)) { entry in
+        StaticConfiguration(kind: WidgetKind.progress.id, provider: NaqshProvider(kind: .progress, schedule: .halfHourly)) { entry in
             ProgressWidgetView(entry: entry)
         }
         .configurationDisplayName("تقدّم الوقت")

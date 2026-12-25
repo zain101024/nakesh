@@ -18,38 +18,47 @@ final class HomeScreenTests: XCTestCase {
         return false
     }
 
-    func testAddWidget() throws {
-        XCUIApplication().launch()
-        sleep(3)
+    private func add(_ title: String, _ name: String) throws {
         XCUIDevice.shared.press(.home)
         sleep(2)
-        XCUIDevice.shared.press(.home)
-        sleep(2)
-        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 2.5)
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78)).press(forDuration: 2.5)
         sleep(1)
-        shot("home1")
         _ = tapButton(["Edit", "تعديل", "تحرير"])
         _ = tapButton(["Add Widget", "إضافة ويدجت", "إضافة أداة"])
-        shot("home2")
         let field = board.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         field.tap()
         field.typeText("نقش")
         sleep(3)
-        shot("home3")
         let cell = board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType != %d", "نقش", XCUIElement.ElementType.searchField.rawValue)).allElementsBoundByIndex.last { $0.isHittable }
         try XCTUnwrap(cell).tap()
-        sleep(4)
-        shot("home4")
-        board.swipeLeft()
-        sleep(2)
-        shot("home5")
+        sleep(3)
+        for _ in 0..<30 {
+            if board.staticTexts[title].firstMatch.exists && board.staticTexts[title].firstMatch.isHittable { break }
+            board.swipeLeft()
+            sleep(1)
+        }
+        shot(name + "-picker")
         let add = board.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget' OR label CONTAINS 'إضافة'")).firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
         sleep(3)
         XCUIDevice.shared.press(.home)
-        sleep(6)
-        shot("home6")
+        sleep(5)
+        shot(name)
+    }
+
+    func testAddWidgets() throws {
+        continueAfterFailure = true
+        XCUIApplication().launch()
+        sleep(3)
+        for (title, name) in [("ساعة رقمية", "w1"), ("سبحة", "w2"), ("آيات قرآنية", "w3"), ("ساعة عقارب", "w4")] {
+            try add(title, name)
+        }
+        for label in ["تسبيحة", "النص التالي"] {
+            let button = board.buttons[label].firstMatch
+            if button.exists { button.tap(); sleep(3) }
+        }
+        shot("w5")
     }
 }

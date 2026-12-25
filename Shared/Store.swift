@@ -56,6 +56,7 @@ struct AppSettings: Codable, Equatable {
     var method: MethodChoice = .auto
     var hanafiAsr = false
     var adjustments: [Int] = [0, 0, 0, 0, 0, 0]
+    var widgetThemes: [String: ThemeChoice]?
 
     private static let key = "settings.v1"
 

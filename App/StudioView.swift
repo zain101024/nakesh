@@ -12,6 +12,13 @@ struct StudioView: View {
                     Section("الثيم") { themes }
                     if model.settings.theme == .custom { customColors }
                     Section("الخط") { fonts }
+                    Section("ثيم مختلف لويدجت معين") {
+                        ForEach(WidgetKind.allCases) { kind in
+                            Picker(kind.title, selection: theme(for: kind)) {
+                                ForEach(ThemeChoice.allCases) { Text($0.title).tag($0) }
+                            }
+                        }
+                    }
                     Section("التفاصيل") {
                         Toggle("زخرفة النجمة في الخلفية", isOn: $model.settings.pattern)
                         Toggle("أرقام عربية (١٢٣)", isOn: $model.settings.arabicDigits)
@@ -81,6 +88,17 @@ struct StudioView: View {
                 .foregroundStyle(Color.primary)
             }
         }
+    }
+
+    private func theme(for kind: WidgetKind) -> Binding<ThemeChoice> {
+        Binding(
+            get: { model.settings.widgetThemes?[kind.rawValue] ?? .app },
+            set: { choice in
+                var all = model.settings.widgetThemes ?? [:]
+                all[kind.rawValue] = choice == .app ? nil : choice
+                model.settings.widgetThemes = all
+            }
+        )
     }
 
     private func color(_ path: WritableKeyPath<AppSettings, UInt32>) -> Binding<Color> {

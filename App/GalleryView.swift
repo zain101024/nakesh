@@ -28,51 +28,51 @@ struct GalleryView: View {
 
     @ViewBuilder
     private func sections(_ now: Date) -> some View {
-        let style = model.style
+        let settings = model.settings
         let place = model.settings.place()
         GallerySection(title: "مواقيت الصلاة", note: "شاشة رئيسية وقفل") {
             ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: style, size: size) {
-                    PrayerView(date: now, style: style, place: place, size: size)
+                WidgetPreview(style: WidgetStyle(kind: .prayer, settings: settings), size: size) {
+                    PrayerView(date: now, style: WidgetStyle(kind: .prayer, settings: settings), place: place, size: size)
                 }
             }
         }
         GallerySection(title: "التاريخ الهجري", note: "شاشة رئيسية وقفل") {
             ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: style, size: size) { HijriView(date: now, style: style, size: size) }
+                WidgetPreview(style: WidgetStyle(kind: .hijri, settings: settings), size: size) { HijriView(date: now, style: WidgetStyle(kind: .hijri, settings: settings), size: size) }
             }
         }
         GallerySection(title: "الساعات", note: "رقمية وعقارب") {
-            WidgetPreview(style: style, size: .small) { AnalogClockView(date: now, style: style) }
-            WidgetPreview(style: style, size: .medium) { DigitalClockView(date: now, style: style, size: .medium) }
-            WidgetPreview(style: style, size: .small) { DigitalClockView(date: now, style: style, size: .small) }
+            WidgetPreview(style: WidgetStyle(kind: .analog, settings: settings), size: .small) { AnalogClockView(date: now, style: WidgetStyle(kind: .analog, settings: settings)) }
+            WidgetPreview(style: WidgetStyle(kind: .digital, settings: settings), size: .medium) { DigitalClockView(date: now, style: WidgetStyle(kind: .digital, settings: settings), size: .medium) }
+            WidgetPreview(style: WidgetStyle(kind: .digital, settings: settings), size: .small) { DigitalClockView(date: now, style: WidgetStyle(kind: .digital, settings: settings), size: .small) }
         }
         GallerySection(title: "آيات وأذكار", note: "المس لتغيير النص") {
             ForEach(QuoteCategory.allCases) { category in
-                WidgetPreview(style: style, size: .medium) {
-                    QuoteView(date: now, style: style, category: category, size: .medium)
+                WidgetPreview(style: WidgetStyle(kind: WidgetKind(rawValue: category.rawValue) ?? .quran, settings: settings), size: .medium) {
+                    QuoteView(date: now, style: WidgetStyle(kind: WidgetKind(rawValue: category.rawValue) ?? .quran, settings: settings), category: category, size: .medium)
                 }
             }
         }
         GallerySection(title: "السبحة", note: "كل لمسة تسبيحة") {
             ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: style, size: size) { TasbihView(style: style, size: size) }
+                WidgetPreview(style: WidgetStyle(kind: .tasbih, settings: settings), size: size) { TasbihView(style: WidgetStyle(kind: .tasbih, settings: settings), size: size) }
             }
         }
         GallerySection(title: "تقويم الشهر", note: "يبدأ من السبت") {
             ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: style, size: size) { MonthView(date: now, style: style, size: size) }
+                WidgetPreview(style: WidgetStyle(kind: .month, settings: settings), size: size) { MonthView(date: now, style: WidgetStyle(kind: .month, settings: settings), size: size) }
             }
         }
         GallerySection(title: "تقدّم الوقت", note: "اليوم والشهر والسنة") {
             ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: style, size: size) { TimeProgressView(date: now, style: style, size: size) }
+                WidgetPreview(style: WidgetStyle(kind: .progress, settings: settings), size: size) { TimeProgressView(date: now, style: WidgetStyle(kind: .progress, settings: settings), size: size) }
             }
         }
         GallerySection(title: "المقاس الكبير", note: "شاشة رئيسية") {
-            WidgetPreview(style: style, size: .large) { PrayerView(date: now, style: style, place: place, size: .large) }
-            WidgetPreview(style: style, size: .large) { MonthView(date: now, style: style, size: .large) }
-            WidgetPreview(style: style, size: .large) { AnalogClockView(date: now, style: style) }
+            WidgetPreview(style: WidgetStyle(kind: .prayer, settings: settings), size: .large) { PrayerView(date: now, style: WidgetStyle(kind: .prayer, settings: settings), place: place, size: .large) }
+            WidgetPreview(style: WidgetStyle(kind: .month, settings: settings), size: .large) { MonthView(date: now, style: WidgetStyle(kind: .month, settings: settings), size: .large) }
+            WidgetPreview(style: WidgetStyle(kind: .analog, settings: settings), size: .large) { AnalogClockView(date: now, style: WidgetStyle(kind: .analog, settings: settings)) }
         }
     }
 }
@@ -115,13 +115,14 @@ struct HelpView: View {
                     Label("المس مكان الويدجز واختر «نقش»", systemImage: "2.circle.fill")
                 }
                 Section("تغيير ويدجت واحد") {
-                    Text("اضغط مطولًا على الويدجت ثم «تعديل الويدجت» لاختيار ثيم أو خط أو مدينة له وحده.")
+                    Text("من صفحة الاستوديو، اختر «ثيم مختلف لويدجت معين».")
                 }
                 Section("المزامنة") {
                     if Store.isShared {
                         Label("إعدادات التطبيق تصل للويدجز", systemImage: "checkmark.circle.fill")
                     } else {
-                        Text("طريقة التوقيع الحالية لا تسمح بالمزامنة بين التطبيق والويدجز. اختر الثيم والمدينة من «تعديل الويدجت» مباشرة.")
+                        Label("التوقيع الحالي لا يسمح بالمزامنة", systemImage: "exclamationmark.triangle.fill")
+                        Text("الويدجز ستعمل بالشكل الأساسي ومواقيت القاهرة. لتصل إليها إعداداتك، وقّع التطبيق بشهادة تدعم App Groups.")
                     }
                 }
             }
