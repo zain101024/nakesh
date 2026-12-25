@@ -12,8 +12,8 @@ struct NaqshApp: App {
                 .environmentObject(model)
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "ar"))
-                .tint(model.style.palette.accent)
-                .preferredColorScheme(model.style.palette.isDark ? .dark : .light)
+                .tint(model.style.onDark.palette.accent)
+                .preferredColorScheme(.dark)
                 .onChange(of: phase) { _, new in
                     if new == .active { model.refreshCounter() }
                     if new == .background { WidgetCenter.shared.reloadAllTimelines() }
@@ -76,11 +76,11 @@ struct RootView: View {
     }
 }
 
-/// The themed glass backdrop, edge to edge behind every screen.
+/// Near-black, edge to edge behind every screen.
 struct Backdrop: View {
-    @EnvironmentObject private var model: AppModel
     var body: some View {
-        ThemeBackground(style: model.style, fullScreen: true).ignoresSafeArea()
+        LinearGradient(colors: [Color(hex: 0x212224), Color(hex: 0x0E0F10)], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
     }
 }
 
@@ -95,7 +95,7 @@ extension View {
     }
 
     func glassRows() -> some View {
-        listRowBackground(Rectangle().fill(.ultraThinMaterial))
+        listRowBackground(Color.white.opacity(0.07))
     }
 }
 
@@ -124,13 +124,13 @@ struct WidgetPreview<Content: View>: View {
     var body: some View {
         let k = Self.scale
         content()
-            .padding(14)
+            .padding(16)
             .frame(width: size.frame.width, height: size.frame.height)
             .background { ThemeBackground(style: style) }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .scaleEffect(k)
             .frame(width: size.frame.width * k, height: size.frame.height * k)
-            .shadow(color: .black.opacity(0.22), radius: 14, y: 8)
+            .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
             .allowsHitTesting(false)
     }
 }

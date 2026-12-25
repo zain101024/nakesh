@@ -31,6 +31,17 @@ struct PrayerTime: Identifiable {
     let friday: Bool
     var id: Int { kind.rawValue }
     var name: String { kind.name(friday: friday) }
+    /// Vowelled, for calligraphy.
+    var art: String {
+        switch kind {
+        case .fajr: return "الفَجْر"
+        case .sunrise: return "الشُّرُوق"
+        case .dhuhr: return friday ? "الجُمُعَة" : "الظُّهْر"
+        case .asr: return "العَصْر"
+        case .maghrib: return "المَغْرِب"
+        case .isha: return "العِشَاء"
+        }
+    }
 }
 
 struct MethodParams {

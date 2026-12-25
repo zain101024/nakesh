@@ -38,10 +38,10 @@ enum Store {
 }
 
 struct AppSettings: Codable, Equatable {
-    var theme: ThemeChoice = .grayGold
-    var font: FontChoice = .amiri
-    var customTop: UInt32 = 0x66696F
-    var customBottom: UInt32 = 0x3A3D42
+    var theme: ThemeChoice = .midnight
+    var font: FontChoice = .scheherazade
+    var customTop: UInt32 = 0x3A3C3E
+    var customBottom: UInt32 = 0x1D1E1F
     var customText: UInt32 = 0xFFFFFF
     var customAccent: UInt32 = 0xF4CB6C
     var pattern = false

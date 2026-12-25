@@ -33,6 +33,11 @@ struct GalleryView: View {
             PrayerView(date: now, style: style(.prayer), place: model.settings.place(), size: size)
         }
     }
+    private func table(_ now: Date) -> some View {
+        WidgetPreview(style: style(.prayerTable), size: .small) {
+            PrayerView(date: now, style: style(.prayerTable), place: model.settings.place(), size: .small, table: true)
+        }
+    }
     private func hijri(_ now: Date, _ size: WSize) -> some View {
         WidgetPreview(style: style(.hijri), size: size) { HijriView(date: now, style: style(.hijri), size: size) }
     }
@@ -62,8 +67,9 @@ struct GalleryView: View {
     private func sections(_ now: Date) -> some View {
         GallerySection(title: "الصلاة والتاريخ", note: "شاشة رئيسية وقفل") {
             prayer(now, .medium)
-            WidgetPair { prayer(now, .small) } second: { hijri(now, .small) }
+            WidgetPair { prayer(now, .small) } second: { table(now) }
             hijri(now, .medium)
+            WidgetPair { hijri(now, .small) } second: { month(now, .small) }
         }
         GallerySection(title: "الساعات", note: "رقمية وعقارب") {
             WidgetPair { analog(now, .small) } second: { digital(now, .small) }

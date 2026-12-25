@@ -6,18 +6,19 @@ import WidgetKit
 struct NaqshWidgetBundle: WidgetBundle {
     var body: some Widget {
         PrayerWidget()
+        PrayerTableWidget()
         HijriWidget()
         MonthWidget()
         DigitalWidget()
         AnalogWidget()
         QuranWidget()
-        HadithWidget()
         MoreWidgets().body
     }
 }
 
 struct MoreWidgets: WidgetBundle {
     var body: some Widget {
+        HadithWidget()
         AdhkarWidget()
         WisdomWidget()
         TasbihWidget()
@@ -57,6 +58,7 @@ enum Schedule {
                 let times = PrayerEngine.times(on: day.addingTimeInterval(12 * 3600), place: place, settings: settings)
                 for item in times where item.kind != .sunrise && item.date > now { dates.append(item.date) }
             }
+            for i in 1...16 { dates.append(now.addingTimeInterval(Double(i) * 1800)) }
             return dates.sorted()
         case .minutely:
             let start = cal.dateInterval(of: .minute, for: now)?.start ?? now
@@ -102,10 +104,8 @@ struct WidgetPane: View {
     let style: WidgetStyle
     var body: some View {
         ZStack {
-            ThemeBackground(style: style, corner: 0, fullScreen: false, rim: false)
-            if style.settings.isGlass {
-                ContainerRelativeShape().strokeBorder(GlassRim.gradient(strong: true), lineWidth: 1.4)
-            }
+            ThemeBackground(style: style, corner: 0, rim: false)
+            ContainerRelativeShape().strokeBorder(GlassRim.edge, lineWidth: 1)
         }
     }
 }
@@ -151,6 +151,19 @@ struct PrayerWidget: Widget {
         .configurationDisplayName("مواقيت الصلاة")
         .description("الصلاة القادمة بعدّ تنازلي حي.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryInline, .accessoryCircular, .accessoryRectangular])
+        .contentMarginsDisabled()
+    }
+}
+
+struct PrayerTableWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.prayerTable.id, provider: NaqshProvider(kind: .prayerTable, schedule: .prayer)) { entry in
+            PrayerView(date: entry.date, style: entry.style, place: entry.style.settings.place(), size: .small, table: true)
+                .naqshWidget(entry.style, size: .small)
+        }
+        .configurationDisplayName("جدول الصلاة")
+        .description("مواقيت اليوم كلها.")
+        .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }
 }
@@ -326,7 +339,7 @@ struct AnalogWidget: Widget {
             AnalogWidgetView(entry: entry)
         }
         .configurationDisplayName("ساعة عقارب")
-        .description("ساعة بأرقام عربية ونجمة ثمانية.")
+        .description("عقارب هادئة.")
         .supportedFamilies([.systemSmall, .systemLarge])
         .contentMarginsDisabled()
     }

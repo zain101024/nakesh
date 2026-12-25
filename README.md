@@ -15,4 +15,4 @@
 تعتمد على App Group. لو أداة التوقيع لا تدعمها، تعمل الويدجز بالإعدادات الأساسية.
 
 ## الخطوط
-Amiri وAref Ruqaa وReem Kufi برخصة SIL OFL، ونصوص الرخص في مجلد `Fonts`.
+كلها من Google Fonts برخصة SIL OFL، ونصوص الرخص في مجلد `Fonts`.

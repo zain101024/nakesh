@@ -23,11 +23,36 @@ struct FittedWidget<Content: View>: View {
         GeometryReader { geo in
             let scale = max(0.1, geo.size.width / size.frame.width)
             content()
-                .padding(14)
+                .padding(16)
                 .frame(width: size.frame.width, height: geo.size.height / scale)
                 .scaleEffect(scale)
                 .frame(width: geo.size.width, height: geo.size.height)
         }
+    }
+}
+
+/// One line of calligraphy in a predictable box, whatever the font's own line height.
+struct Calligraphy: View {
+    let text: String
+    let size: CGFloat
+    let style: WidgetStyle
+    var color: Color?
+
+    init(_ text: String, _ size: CGFloat, _ style: WidgetStyle, color: Color? = nil) {
+        self.text = text
+        self.size = size
+        self.style = style
+        self.color = color
+    }
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(style.font(size))
+            .foregroundStyle(color ?? style.palette.text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(height: size * 1.35)
     }
 }
 
@@ -38,117 +63,149 @@ struct PrayerView: View {
     let style: WidgetStyle
     let place: Place
     let size: WSize
+    var table = false
 
     var body: some View {
         if let moment = PrayerEngine.moment(at: date, place: place, settings: style.settings) {
             switch size {
-            case .small: small(moment)
+            case .small: if table { rows(moment, font: 13) } else { small(moment) }
             case .medium: medium(moment)
             case .large: large(moment)
             }
         } else {
-            Text("المواقيت غير متاحة").font(style.font(16)).foregroundStyle(style.palette.text)
+            Text("المواقيت غير متاحة").font(style.ui(15)).foregroundStyle(style.palette.text)
         }
     }
 
-    private func countdown(_ m: PrayerEngine.Moment, size: CGFloat) -> some View {
+    private func countdown(_ m: PrayerEngine.Moment, _ font: Font) -> some View {
         Text(timerInterval: m.previous.date...m.next.date, countsDown: true)
-            .font(.system(size: size, weight: .semibold, design: .rounded))
+            .font(font)
             .monospacedDigit()
             .environment(\.locale, style.timerLocale)
-            .foregroundStyle(style.palette.accent)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
     }
 
     private func small(_ m: PrayerEngine.Moment) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(place.name).font(style.font(13)).foregroundStyle(style.palette.soft)
-                Spacer()
-                Image(systemName: m.next.kind.symbol).font(.system(size: 15)).foregroundStyle(style.palette.accent)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("الصلاة القادمة").font(style.ui(12)).foregroundStyle(style.palette.soft)
+            Calligraphy(m.next.art, 36, style)
             Spacer(minLength: 0)
-            Text(m.next.name).font(style.font(32, bold: true)).foregroundStyle(style.palette.text)
             Text(style.time(m.next.date, zone: place.timeZone))
-                .font(style.font(20)).foregroundStyle(style.palette.soft)
-            countdown(m, size: 19)
+                .font(style.ui(34, .semibold)).foregroundStyle(style.palette.fade)
+            countdown(m, style.ui(14, .medium)).foregroundStyle(style.palette.accent)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     private func medium(_ m: PrayerEngine.Moment) -> some View {
-        VStack(spacing: 4) {
-            header(m, title: 25)
-            Spacer(minLength: 0)
+        VStack(spacing: 0) {
+            header(m, art: 38)
+            Spacer(minLength: 6)
+            track(m)
+        }
+    }
+
+    private func header(_ m: PrayerEngine.Moment, art: CGFloat) -> some View {
+        HStack(alignment: .center) {
+            Calligraphy(m.next.art, art, style)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 1) {
+                countdown(m, style.ui(26, .light))
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(style.palette.accent)
+                Text(place.name).font(style.ui(12)).foregroundStyle(style.palette.soft)
+            }
+            .frame(maxWidth: 140, alignment: .trailing)
+        }
+        .lineLimit(1)
+    }
+
+    /// The day as a line: each prayer is a stop on it, filled up to now.
+    private func track(_ m: PrayerEngine.Moment) -> some View {
+        let stops = m.today.filter { $0.kind != .sunrise }
+        let nextIndex = stops.firstIndex { $0.date > date }
+        let span = m.next.date.timeIntervalSince(m.previous.date)
+        let part = span > 0 ? date.timeIntervalSince(m.previous.date) / span : 0
+        let filled: Double = nextIndex.map { $0 == 0 ? 0 : (Double($0 - 1) + part) / 4 } ?? 1
+        return VStack(spacing: 5) {
             HStack(spacing: 0) {
-                ForEach(m.today.filter { $0.kind != .sunrise }) { item in
-                    column(item, active: item.kind == m.next.kind)
+                ForEach(stops) { item in
+                    Text(style.time(item.date, zone: place.timeZone))
+                        .font(style.ui(14, item.kind == m.next.kind ? .bold : .regular))
+                        .foregroundStyle(item.kind == m.next.kind ? style.palette.accent : style.palette.soft)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            GeometryReader { geo in
+                let column = geo.size.width / 5
+                let length = column * 4
+                ZStack {
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(style.palette.faint)
+                        Capsule().fill(style.palette.accent).frame(width: length * filled)
+                    }
+                    .frame(width: length, height: 2.5)
+                    HStack(spacing: 0) {
+                        ForEach(stops) { item in stop(item, next: item.kind == m.next.kind).frame(width: column) }
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+            .frame(height: 14)
+            HStack(spacing: 0) {
+                ForEach(stops) { item in
+                    Text(item.name)
+                        .font(style.ui(12, item.kind == m.next.kind ? .semibold : .regular))
+                        .foregroundStyle(item.kind == m.next.kind ? style.palette.text : style.palette.soft)
+                        .frame(maxWidth: .infinity)
                 }
             }
         }
-    }
-
-    private func header(_ m: PrayerEngine.Moment, title: CGFloat) -> some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(m.next.name).font(style.font(title, bold: true)).foregroundStyle(style.palette.text)
-                    .frame(height: title * 1.35)
-                Text(place.name).font(style.font(13)).foregroundStyle(style.palette.soft).frame(height: 17)
-            }
-            Spacer()
-            countdown(m, size: 24)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 130, alignment: .trailing)
-        }
-        .lineLimit(1)
-    }
-
-    private func column(_ item: PrayerTime, active: Bool) -> some View {
-        VStack(spacing: 2) {
-            Image(systemName: item.kind.symbol).font(.system(size: 13)).frame(height: 16)
-            Text(item.name).font(style.font(15)).frame(height: 20)
-            Text(style.time(item.date, zone: place.timeZone)).font(style.font(18, bold: true)).frame(height: 22)
-        }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .foregroundStyle(active ? style.palette.accent : style.palette.text)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 5)
-        .glassPane(style, in: RoundedRectangle(cornerRadius: 13, style: .continuous), visible: active)
+        .padding(.horizontal, -8)
+    }
+
+    private func stop(_ item: PrayerTime, next: Bool) -> some View {
+        ZStack {
+            if next { Circle().fill(style.palette.accent.opacity(0.25)).frame(width: 14, height: 14) }
+            Circle().fill(item.date <= date || next ? style.palette.accent : style.palette.dim)
+                .frame(width: next ? 8 : 6, height: next ? 8 : 6)
+        }
     }
 
     private func large(_ m: PrayerEngine.Moment) -> some View {
         let info = DateInfo(date, hijriOffset: style.settings.hijriOffset)
-        return VStack(spacing: 8) {
-            header(m, title: 32)
+        return VStack(spacing: 6) {
+            header(m, art: 46)
             Text(verbatim: "\(info.weekday) \(style.digits(info.hijriDay)) \(info.hijriMonth) \(style.digits(info.hijriYear))")
-                .font(style.font(15))
-                .foregroundStyle(style.palette.soft)
+                .font(style.ui(13)).foregroundStyle(style.palette.soft)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(spacing: 2) {
-                ForEach(m.today) { item in
-                    row(item, active: item.kind == m.next.kind)
-                }
-            }
-            .frame(maxHeight: .infinity)
+            rows(m, font: 17)
         }
     }
 
-    private func row(_ item: PrayerTime, active: Bool) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: item.kind.symbol).font(.system(size: 14)).frame(width: 24)
-            Text(item.name).font(style.font(17, bold: active))
-            Spacer()
-            Text(style.time(item.date, zone: place.timeZone)).font(style.font(18, bold: true))
+    private func rows(_ m: PrayerEngine.Moment, font: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            ForEach(m.today) { item in
+                let active = item.kind == m.next.kind
+                HStack {
+                    Text(item.name)
+                    Spacer(minLength: 4)
+                    Text(style.time(item.date, zone: place.timeZone)).monospacedDigit()
+                }
+                .font(style.ui(font, active ? .bold : .medium))
+                .foregroundStyle(active ? style.palette.accent : style.palette.soft)
+                .lineLimit(1)
+                .padding(.horizontal, font * 0.6)
+                .frame(maxHeight: .infinity)
+                .glassPane(style, in: Capsule(), visible: active)
+            }
         }
-        .lineLimit(1)
-        .foregroundStyle(active ? style.palette.accent : style.palette.text)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, size == .small ? -6 : 0)
         .frame(maxHeight: .infinity)
-        .glassPane(style, in: RoundedRectangle(cornerRadius: 13, style: .continuous), visible: active)
     }
 }
 
@@ -162,41 +219,32 @@ struct HijriView: View {
     var body: some View {
         let info = DateInfo(date, hijriOffset: style.settings.hijriOffset)
         if size == .small {
-            VStack(spacing: 0) {
-                Text(info.weekday).font(style.font(16)).foregroundStyle(style.palette.accent)
-                medallion(info, side: 82, digit: 38)
-                Text(info.hijriMonth).font(style.font(17, bold: true)).foregroundStyle(style.palette.text)
+            VStack(spacing: 4) {
+                Spacer(minLength: 0)
+                Calligraphy(info.weekdayArt, 50, style)
+                Spacer(minLength: 0)
+                Text(verbatim: "\(style.digits(info.hijriDay)) \(info.hijriMonth) \(style.digits(info.hijriYear))")
+                    .font(style.ui(13, .medium)).foregroundStyle(style.palette.accent)
+                    .lineLimit(1).minimumScaleFactor(0.6)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            HStack(spacing: 16) {
-                medallion(info, side: 112, digit: 52)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(info.weekday).font(style.font(30, bold: true)).foregroundStyle(style.palette.text)
-                    Text(verbatim: "\(info.hijriMonth) \(style.digits(info.hijriYear)) هـ")
-                        .font(style.font(18)).foregroundStyle(style.palette.accent)
-                    Text(verbatim: "\(style.digits(info.gregorianDay)) \(info.gregorianMonth) \(style.digits(info.gregorianYear))")
-                        .font(style.font(16)).foregroundStyle(style.palette.soft)
+            HStack(spacing: 18) {
+                Text(style.digits(info.hijriDay))
+                    .font(style.ui(92, .thin))
+                    .foregroundStyle(style.palette.fade)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                Rectangle().fill(style.palette.faint).frame(width: 1, height: 84)
+                VStack(alignment: .leading, spacing: 2) {
+                    Calligraphy(info.hijriMonthArt, 52, style)
+                    Text(verbatim: "\(info.weekday) \(style.digits(info.gregorianDay)) \(info.gregorianMonth)")
+                        .font(style.ui(14)).foregroundStyle(style.palette.soft)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-
-    private func medallion(_ info: DateInfo, side: CGFloat, digit: CGFloat) -> some View {
-        ZStack {
-            GlassPane(style: style, shape: StarShape())
-            StarShape().stroke(style.palette.accent, lineWidth: 1.5)
-            Text(style.digits(info.hijriDay))
-                .font(style.font(digit, bold: true))
-                .foregroundStyle(style.palette.text)
-        }
-        .frame(width: side, height: side)
     }
 }
 
@@ -222,26 +270,28 @@ struct MonthView: View {
     var body: some View {
         let info = DateInfo(date, hijriOffset: style.settings.hijriOffset)
         if size == .medium {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(info.weekday).font(style.font(17)).foregroundStyle(style.palette.accent)
-                    Text(style.digits(info.gregorianDay)).font(style.font(46, bold: true)).foregroundStyle(style.palette.text)
-                    Text(info.gregorianMonth).font(style.font(16)).foregroundStyle(style.palette.text)
-                    Text(verbatim: "\(style.digits(info.hijriDay)) \(info.hijriMonth)").font(style.font(12)).foregroundStyle(style.palette.soft)
+                    Calligraphy(info.weekdayArt, 27, style)
+                    Text(style.digits(info.gregorianDay)).font(style.ui(56, .light)).foregroundStyle(style.palette.fade)
+                    Text(verbatim: "\(style.digits(info.hijriDay)) \(info.hijriMonth)").font(style.ui(12)).foregroundStyle(style.palette.soft)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .frame(width: 88, alignment: .leading)
+                .frame(width: 92, alignment: .leading)
                 grid(info, font: 11)
             }
         } else {
-            VStack(spacing: size == .large ? 10 : 3) {
+            VStack(spacing: size == .large ? 10 : 4) {
                 HStack {
-                    Text(info.gregorianMonth).font(style.font(size == .large ? 24 : 14, bold: true)).foregroundStyle(style.palette.text)
-                    Spacer()
                     if size == .large {
-                        Text(verbatim: "\(style.digits(info.hijriDay)) \(info.hijriMonth)").font(style.font(16)).foregroundStyle(style.palette.accent)
+                        Calligraphy(info.gregorianMonth, 36, style)
+                    } else {
+                        Text(info.gregorianMonth).font(style.ui(13, .semibold)).foregroundStyle(style.palette.text)
                     }
+                    Spacer()
+                    Text(verbatim: "\(style.digits(info.hijriDay)) \(info.hijriMonth)")
+                        .font(style.ui(size == .large ? 15 : 10)).foregroundStyle(style.palette.soft)
                 }
                 .lineLimit(1)
                 grid(info, font: size == .large ? 17 : 10)
@@ -255,8 +305,7 @@ struct MonthView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in
-                    Text(names[i]).font(.system(size: font * 0.85, weight: .medium))
-                        .foregroundStyle(style.palette.soft).frame(maxWidth: .infinity)
+                    Text(names[i]).font(style.ui(font * 0.85)).foregroundStyle(style.palette.dim).frame(maxWidth: .infinity)
                 }
             }
             ForEach(0..<(all.count / 7), id: \.self) { week in
@@ -272,10 +321,12 @@ struct MonthView: View {
 
     private func cell(_ day: Int?, today: Int, font: CGFloat) -> some View {
         let isToday = day == today
+        let past = (day ?? 0) < today
+        let plain = past ? style.palette.dim : style.palette.text
         return Text(day.map { style.digits($0) } ?? "")
-            .font(.system(size: font, weight: isToday ? .bold : .regular, design: .rounded))
-            .foregroundStyle(isToday && mode == .fullColor ? style.palette.bottom : style.palette.text)
-            .frame(width: font * 1.7, height: font * 1.7)
+            .font(style.ui(font, isToday ? .bold : .regular))
+            .foregroundStyle(isToday && mode == .fullColor ? style.palette.bottom : plain)
+            .frame(width: font * 1.8, height: font * 1.8)
             .background(isToday ? style.palette.accent.opacity(mode == .fullColor ? 1 : 0.3) : Color.clear, in: Circle())
             .frame(maxWidth: .infinity)
     }
@@ -290,14 +341,17 @@ struct DigitalClockView: View {
 
     var body: some View {
         let info = DateInfo(date, hijriOffset: style.settings.hijriOffset)
-        VStack(spacing: 0) {
+        VStack(spacing: size == .small ? 2 : 0) {
             Text(style.time(date))
-                .font(style.font(size == .small ? 52 : 82, bold: true))
-                .foregroundStyle(style.palette.text)
+                .font(style.ui(size == .small ? 54 : 88, size == .small ? .light : .thin))
+                .foregroundStyle(style.palette.fade)
                 .environment(\.layoutDirection, .leftToRight)
-            Text(verbatim: size == .small ? info.weekday : "\(info.weekday) \(style.digits(info.gregorianDay)) \(info.gregorianMonth)")
-                .font(style.font(size == .small ? 17 : 19))
-                .foregroundStyle(style.palette.accent)
+            if size == .small {
+                Calligraphy(info.weekdayArt, 25, style, color: style.palette.accent)
+            } else {
+                Text(verbatim: "\(info.weekday) \(style.digits(info.gregorianDay)) \(info.gregorianMonth)")
+                    .font(style.ui(15)).foregroundStyle(style.palette.soft)
+            }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.5)
@@ -317,7 +371,7 @@ struct AnalogClockView: View {
     }
 
     private func draw(_ context: GraphicsContext, _ canvas: CGSize) {
-        let radius = min(canvas.width, canvas.height) / 2 - 2
+        let radius = min(canvas.width, canvas.height) / 2 - 1
         let center = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
 
         func point(_ turn: Double, _ distance: CGFloat) -> CGPoint {
@@ -331,29 +385,23 @@ struct AnalogClockView: View {
             context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
         }
 
-        var star = Path()
-        StarLattice.addStar(to: &star, center: center, radius: radius * 0.52)
-        context.stroke(star, with: .color(style.palette.accent.opacity(0.45)), lineWidth: 1)
-
         for i in 0..<60 {
             let major = i % 5 == 0
-            line(Double(i) / 60, from: radius * (major ? 0.94 : 0.97), to: radius,
-                 width: major ? 2 : 1, color: major ? style.palette.accent : style.palette.soft)
+            line(Double(i) / 60, from: radius * (major ? 0.91 : 0.96), to: radius,
+                 width: major ? 1.8 : 0.8, color: major ? style.palette.text : style.palette.dim)
         }
-        for n in 1...12 {
-            let label = Text(style.digits(n))
-                .font(style.font(radius * 0.2, bold: true))
-                .foregroundColor(style.palette.text)
-            context.draw(label, at: point(Double(n) / 12, radius * 0.77))
+        for n in [3, 6, 9, 12] {
+            let label = Text(style.digits(n)).font(style.ui(radius * 0.22, .medium)).foregroundColor(style.palette.text)
+            context.draw(label, at: point(Double(n) / 12, radius * 0.73))
         }
 
         let c = Calendar(identifier: .gregorian).dateComponents([.hour, .minute], from: date)
         let minute = Double(c.minute ?? 0) / 60
         let hour = (Double((c.hour ?? 0) % 12) + minute) / 12
-        line(hour, from: 0, to: radius * 0.45, width: radius * 0.07, color: style.palette.text)
-        line(minute, from: 0, to: radius * 0.66, width: radius * 0.045, color: style.palette.text)
-        let dot = CGRect(x: center.x - radius * 0.06, y: center.y - radius * 0.06, width: radius * 0.12, height: radius * 0.12)
-        context.fill(Path(ellipseIn: dot), with: .color(style.palette.accent))
+        line(hour, from: radius * 0.1, to: radius * 0.46, width: radius * 0.07, color: style.palette.text)
+        line(minute, from: radius * 0.1, to: radius * 0.76, width: radius * 0.045, color: style.palette.accent)
+        let dot = CGRect(x: center.x - radius * 0.05, y: center.y - radius * 0.05, width: radius * 0.1, height: radius * 0.1)
+        context.stroke(Path(ellipseIn: dot), with: .color(style.palette.accent), lineWidth: radius * 0.03)
     }
 }
 
@@ -367,21 +415,20 @@ struct QuoteView: View {
 
     var body: some View {
         let quote = Quotes.current(category, at: date, minutes: style.settings.quoteEvery)
-        VStack(spacing: 4) {
-            Text(quote.text)
-                .font(style.font(textSize, bold: false))
+        VStack(spacing: 6) {
+            line(quote)
                 .foregroundStyle(style.palette.text)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.45)
+                .minimumScaleFactor(0.4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack {
-                Text(quote.source).font(style.font(13)).foregroundStyle(style.palette.soft)
+                Text(quote.source).font(style.ui(12)).foregroundStyle(style.palette.soft)
                 Spacer()
                 Button(intent: NextQuoteIntent(category: category)) {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 13, weight: .semibold))
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(style.palette.accent)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 26, height: 26)
                         .glassPane(style, in: Circle())
                 }
                 .buttonStyle(.plain)
@@ -391,11 +438,21 @@ struct QuoteView: View {
         }
     }
 
+    private func line(_ quote: Quote) -> Text {
+        let body = Text(verbatim: quote.text).font(style.font(textSize))
+        guard category == .quran else { return body }
+        // The ornate brackets exist in the Quran face but not in every font on offer.
+        let mark = Font.custom("AmiriQuran-Regular", size: textSize * 0.8)
+        return Text(verbatim: "\u{FD3F}").font(mark).foregroundColor(style.palette.accent)
+            + body
+            + Text(verbatim: "\u{FD3E}").font(mark).foregroundColor(style.palette.accent)
+    }
+
     private var textSize: CGFloat {
         switch size {
         case .small: return 24
         case .medium: return 32
-        case .large: return 44
+        case .large: return 46
         }
     }
 }
@@ -408,7 +465,7 @@ struct TasbihView: View {
 
     var body: some View {
         let count = Tasbih.count
-        HStack(spacing: 16) {
+        HStack(spacing: 18) {
             Button(intent: TasbihTapIntent()) {
                 ring(count)
             }
@@ -416,17 +473,16 @@ struct TasbihView: View {
             .accessibilityLabel("تسبيحة")
             if size != .small {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(Tasbih.phrases[Tasbih.phraseIndex]).font(style.font(24, bold: true)).foregroundStyle(style.palette.text)
-                    Text(verbatim: "اليوم: \(style.digits(Tasbih.total(on: Date())))").font(style.font(15)).foregroundStyle(style.palette.soft)
+                    Calligraphy(Tasbih.phrases[Tasbih.phraseIndex], 30, style)
+                    Text(verbatim: "اليوم \(style.digits(Tasbih.total(on: Date())))").font(style.ui(13)).foregroundStyle(style.palette.soft)
                     Button(intent: TasbihNextIntent()) {
-                        Text("الذكر التالي").font(style.font(14)).foregroundStyle(style.palette.accent)
-                            .padding(.horizontal, 12).padding(.vertical, 4)
+                        Text("الذكر التالي").font(style.ui(12, .medium)).foregroundStyle(style.palette.accent)
+                            .padding(.horizontal, 12).padding(.vertical, 5)
                             .glassPane(style, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
             }
         }
@@ -435,27 +491,42 @@ struct TasbihView: View {
 
     private func ring(_ count: Int) -> some View {
         let inRound = count == 0 ? 0 : (count - 1) % Tasbih.target + 1
-        let fraction = Double(inRound) / Double(Tasbih.target)
         return ZStack {
-            GlassPane(style: style, shape: Circle())
-            Circle().stroke(style.palette.faint, lineWidth: 9)
-            Circle().trim(from: 0, to: fraction)
-                .stroke(style.palette.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .environment(\.layoutDirection, .leftToRight)
+            BeadRing(style: style, filled: inRound)
             VStack(spacing: 0) {
-                Text(style.digits(count)).font(style.font(34, bold: true)).foregroundStyle(style.palette.text)
+                Text(style.digits(count)).font(style.ui(38, .light)).foregroundStyle(style.palette.fade)
+                    .lineLimit(1).minimumScaleFactor(0.5)
                 if size == .small {
-                    Text(Tasbih.phrases[Tasbih.phraseIndex]).font(style.font(12)).foregroundStyle(style.palette.soft)
+                    Calligraphy(Tasbih.phrases[Tasbih.phraseIndex], 14, style, color: style.palette.soft)
                 }
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .padding(14)
+            .padding(20)
         }
         .aspectRatio(1, contentMode: .fit)
-        .padding(5)
         .contentShape(Circle())
+    }
+}
+
+/// Thirty-three beads, lit clockwise from the top.
+struct BeadRing: View {
+    let style: WidgetStyle
+    let filled: Int
+
+    var body: some View {
+        Canvas { context, size in
+            let bead = min(size.width, size.height) * 0.052
+            let radius = min(size.width, size.height) / 2 - bead
+            for i in 0..<Tasbih.target {
+                let a = Double(i) / Double(Tasbih.target) * 2 * .pi - .pi / 2
+                let x = size.width / 2 + radius * CGFloat(cos(a))
+                let y = size.height / 2 + radius * CGFloat(sin(a))
+                let lit = i < filled
+                let r = lit ? bead / 2 : bead / 2.8
+                context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                             with: .color(lit ? style.palette.accent : style.palette.dim))
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -479,6 +550,7 @@ struct ProgressItem: Identifiable {
     }
 }
 
+/// Small: the day's hours. Medium: every day of the year, one row a month.
 struct TimeProgressView: View {
     let date: Date
     let style: WidgetStyle
@@ -486,53 +558,53 @@ struct TimeProgressView: View {
 
     var body: some View {
         let items = ProgressItem.all(at: date)
-        if size == .small {
-            VStack(spacing: 12) {
-                ForEach(items) { item in bar(item) }
-            }
-            .frame(maxHeight: .infinity)
-        } else {
-            HStack(spacing: 18) {
-                ForEach(items) { item in ring(item) }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func percent(_ item: ProgressItem) -> String {
-        style.digits(Int(item.fraction * 100)) + (style.settings.arabicDigits ? "٪" : "%")
-    }
-
-    private func bar(_ item: ProgressItem) -> some View {
-        VStack(spacing: 4) {
+        let info = DateInfo(date, hijriOffset: 0)
+        let item = size == .small ? items[0] : items[2]
+        VStack(spacing: size == .small ? 12 : 8) {
             HStack {
-                Text(item.id).font(style.font(14)).foregroundStyle(style.palette.text)
+                Text(size == .small ? info.weekday : style.digits(info.gregorianYear)).foregroundStyle(style.palette.soft)
                 Spacer()
-                Text(percent(item)).font(style.font(14, bold: true)).foregroundStyle(style.palette.accent)
+                Text(style.digits(Int(item.fraction * 100)) + (style.settings.arabicDigits ? "٪" : "%")).foregroundStyle(style.palette.text)
             }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(style.palette.faint)
-                    Capsule().fill(style.palette.accent).frame(width: max(7, geo.size.width * item.fraction))
-                }
+            .font(style.ui(15, .medium))
+            Canvas { context, canvas in
+                if size == .small { hours(context, canvas) } else { year(context, canvas) }
             }
-            .frame(height: 7)
+            .environment(\.layoutDirection, .leftToRight)
         }
     }
 
-    private func ring(_ item: ProgressItem) -> some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Circle().stroke(style.palette.faint, lineWidth: 8)
-                Circle().trim(from: 0, to: item.fraction)
-                    .stroke(style.palette.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                .environment(\.layoutDirection, .leftToRight)
-                Text(percent(item)).font(style.font(18, bold: true)).foregroundStyle(style.palette.text)
-                    .lineLimit(1).minimumScaleFactor(0.6).padding(10)
+    private func dot(_ context: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, state: Int) {
+        if state == 0 {
+            let g = r * 3.2
+            context.fill(Path(ellipseIn: CGRect(x: x - g, y: y - g, width: g * 2, height: g * 2)),
+                         with: .radialGradient(Gradient(colors: [style.palette.accent.opacity(0.5), style.palette.accent.opacity(0)]),
+                                               center: CGPoint(x: x, y: y), startRadius: 0, endRadius: g))
+        }
+        context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                     with: .color(state <= 0 ? style.palette.accent : style.palette.faint))
+    }
+
+    // Both grids run right to left.
+    private func hours(_ context: GraphicsContext, _ canvas: CGSize) {
+        let now = Calendar(identifier: .gregorian).component(.hour, from: date)
+        let w = canvas.width / 6, h = canvas.height / 4
+        for i in 0..<24 {
+            dot(context, canvas.width - w * (CGFloat(i % 6) + 0.5), h * (CGFloat(i / 6) + 0.5), 3.6, state: i - now)
+        }
+    }
+
+    private func year(_ context: GraphicsContext, _ canvas: CGSize) {
+        let cal = Calendar(identifier: .gregorian)
+        let c = cal.dateComponents([.year, .month, .day], from: date)
+        let w = canvas.width / 31, h = canvas.height / 12
+        for month in 1...12 {
+            guard let first = cal.date(from: DateComponents(year: c.year, month: month, day: 1)),
+                  let days = cal.range(of: .day, in: .month, for: first) else { continue }
+            for day in days {
+                let order = (month - (c.month ?? 1)) * 40 + day - (c.day ?? 1)
+                dot(context, canvas.width - w * (CGFloat(day) - 0.5), h * (CGFloat(month) - 0.5), 1.9, state: order)
             }
-            .aspectRatio(1, contentMode: .fit)
-            Text(item.id).font(style.font(15)).foregroundStyle(style.palette.soft)
         }
     }
 }

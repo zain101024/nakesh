@@ -23,8 +23,13 @@ struct Palette {
     /// Second light source behind the glass.
     let glow: Color
     let isDark: Bool
-    var soft: Color { text.opacity(0.82) }
-    var faint: Color { text.opacity(0.14) }
+    var soft: Color { text.opacity(0.70) }
+    var dim: Color { text.opacity(0.42) }
+    var faint: Color { text.opacity(0.18) }
+    /// Large figures dissolve towards the bottom.
+    var fade: LinearGradient {
+        LinearGradient(colors: [text, text.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+    }
 
     private static func make(_ t: UInt32, _ b: UInt32, _ x: UInt32, _ a: UInt32, _ g: UInt32) -> Palette {
         let r = Double((t >> 16) & 0xFF), gr = Double((t >> 8) & 0xFF), bl = Double(t & 0xFF)
@@ -35,10 +40,14 @@ struct Palette {
 
     static func resolve(_ theme: ThemeChoice, _ s: AppSettings) -> Palette {
         switch theme {
-        case .app: return s.theme == .app ? resolve(.grayGold, s) : resolve(s.theme, s)
-        case .grayGold: return make(0x66696F, 0x3A3D42, 0xFFFFFF, 0xF4CB6C, 0xD9DCE2)
-        case .gold: return make(0x66696F, 0x3A3D42, 0xF7D98F, 0xF4CB6C, 0xD9DCE2)
-        case .white: return make(0x66696F, 0x3A3D42, 0xFFFFFF, 0xFFFFFF, 0xD9DCE2)
+        case .app: return s.theme == .app ? resolve(.midnight, s) : resolve(s.theme, s)
+        case .midnight: return make(0x3B3D3F, 0x1C1D1E, 0xF4F4F2, 0xFFFFFF, 0xFFFFFF)
+        case .midnightGold: return make(0x45474A, 0x242527, 0xF5DDA0, 0xF3CB70, 0xFFFFFF)
+        case .gray: return make(0x7A7D82, 0x4D5055, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF)
+        case .slate: return make(0x5C6D86, 0x374560, 0xF7F5EF, 0xFFFFFF, 0xFFFFFF)
+        case .olive: return make(0x66624E, 0x47442F, 0xF7F5EA, 0xFFFFFF, 0xFFFFFF)
+        case .sage: return make(0x6E7D65, 0x45523C, 0xF6F8F1, 0xFFFFFF, 0xFFFFFF)
+        case .stone: return make(0xE9E6DF, 0xD0CCC3, 0x2B2A28, 0x2B2A28, 0xFFFFFF)
         case .custom: return make(s.customTop, s.customBottom, s.customText, s.customAccent, 0xD9DCE2)
         }
     }
@@ -46,11 +55,12 @@ struct Palette {
 
 /// Ids carry a version: a placed widget cannot change its configuration type.
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case prayer, hijri, month, digital, analog, quran, hadith, adhkar, wisdom, tasbih, progress
+    case prayer, prayerTable, hijri, month, digital, analog, quran, hadith, adhkar, wisdom, tasbih, progress
     var id: String { "naqsh2." + rawValue }
     var title: String {
         switch self {
         case .prayer: return "مواقيت الصلاة"
+        case .prayerTable: return "جدول الصلاة"
         case .hijri: return "التاريخ الهجري"
         case .month: return "تقويم الشهر"
         case .digital: return "ساعة رقمية"
@@ -75,7 +85,7 @@ struct WidgetStyle {
         self.settings = settings
         self.palette = Palette.resolve(theme, settings)
         let chosen = font == .app ? settings.font : font
-        self.fontChoice = chosen == .app ? .amiri : chosen
+        self.fontChoice = chosen == .app ? .scheherazade : chosen
     }
 
     /// Uses the theme picked for this widget in the app, if any.
@@ -83,13 +93,20 @@ struct WidgetStyle {
         self.init(settings: settings, theme: settings.widgetThemes?[kind.rawValue] ?? .app)
     }
 
-    func font(_ size: CGFloat, bold: Bool = false) -> Font {
-        switch fontChoice {
-        case .app, .amiri: return .custom(bold ? "Amiri-Bold" : "Amiri-Regular", size: size)
-        case .ruqaa: return .custom(bold ? "ArefRuqaa-Bold" : "ArefRuqaa-Regular", size: size)
-        case .kufi: return .custom("ReemKufi", size: size).weight(bold ? .bold : .regular)
-        case .system: return .system(size: size, weight: bold ? .bold : .medium, design: .rounded)
-        }
+    /// Calligraphy: names, verses, phrases.
+    func font(_ size: CGFloat, bold: Bool = true) -> Font {
+        guard let face = fontChoice.face else { return .system(size: size * 0.8, weight: .semibold) }
+        return .custom(face.name, fixedSize: size * face.scale)
+    }
+
+    /// Figures and labels stay in the system face, so the calligraphy leads.
+    func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
+
+    /// App screens are always dark, whatever the widgets use.
+    var onDark: WidgetStyle {
+        var copy = self
+        if !palette.isDark { copy.palette = Palette.resolve(.midnight, settings) }
+        return copy
     }
 
     func digits(_ text: String) -> String {
@@ -133,6 +150,11 @@ struct DateInfo {
     static let months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
     static let hijriMonths = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"]
 
+    static let weekdayArts = ["الأَحَد", "الإِثْنَيْن", "الثُّلَاثَاء", "الأَرْبِعَاء", "الخَمِيس", "الجُمُعَة", "السَّبْت"]
+    static let hijriMonthArts = ["مُحَرَّم", "صَفَر", "رَبِيع الأَوَّل", "رَبِيع الآخِر", "جُمَادَى الأُولَى", "جُمَادَى الآخِرَة", "رَجَب", "شَعْبَان", "رَمَضَان", "شَوَّال", "ذُو القَعْدَة", "ذُو الحِجَّة"]
+    var weekdayArt: String { DateInfo.weekdayArts[DateInfo.weekdays.firstIndex(of: weekday) ?? 0] }
+    var hijriMonthArt: String { DateInfo.hijriMonthArts[DateInfo.hijriMonths.firstIndex(of: hijriMonth) ?? 0] }
+
     init(_ date: Date, hijriOffset: Int) {
         let g = Calendar(identifier: .gregorian)
         let gc = g.dateComponents([.year, .month, .day, .weekday], from: date)
@@ -148,53 +170,32 @@ struct DateInfo {
     }
 }
 
-/// Coloured light seen through a pane of glass: gradient, two glows, a sheen and a bright rim.
+/// A quiet pane: soft gradient, light falling from the top, and a thin edge that catches it.
 struct ThemeBackground: View {
     let style: WidgetStyle
     var corner: CGFloat = 24
-    /// Full-screen use has no rim and wider glows.
-    var fullScreen = false
     var rim = true
 
     var body: some View {
         let p = style.palette
-        let reach: CGFloat = fullScreen ? 520 : 230
         ZStack {
             LinearGradient(colors: [p.top, p.bottom], startPoint: .top, endPoint: .bottom)
-            if style.settings.isGlass {
-                RadialGradient(colors: [p.glow.opacity(p.isDark ? 0.30 : 0.60), p.glow.opacity(0)],
-                               center: UnitPoint(x: 0.95, y: 0.05), startRadius: 0, endRadius: reach)
-                RadialGradient(colors: [p.glow.opacity(p.isDark ? 0.16 : 0.30), p.glow.opacity(0)],
-                               center: UnitPoint(x: 0.05, y: 1), startRadius: 0, endRadius: reach)
-            }
-            if fullScreen && p.isDark {
-                // Darker behind the panes, so the grey glass stands out.
-                Color.black.opacity(0.42)
-            }
-            if style.settings.pattern {
-                StarLattice().stroke(p.accent.opacity(0.10), lineWidth: 0.8)
-            }
-            if style.settings.isGlass && !fullScreen {
-                LinearGradient(stops: [
-                    .init(color: .white.opacity(p.isDark ? 0.16 : 0.55), location: 0),
-                    .init(color: .white.opacity(p.isDark ? 0.05 : 0.18), location: 0.38),
-                    .init(color: .white.opacity(0), location: 0.40),
-                    .init(color: .white.opacity(p.isDark ? 0.06 : 0.20), location: 1)
-                ], startPoint: .topLeading, endPoint: .bottomTrailing)
-                if rim {
-                    RoundedRectangle(cornerRadius: corner, style: .continuous)
-                        .strokeBorder(GlassRim.gradient(strong: true), lineWidth: 1.4)
-                }
+            RadialGradient(colors: [.white.opacity(p.isDark ? 0.10 : 0.45), .white.opacity(0)],
+                           center: UnitPoint(x: 0.5, y: -0.1), startRadius: 0, endRadius: 240)
+            if rim {
+                RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(GlassRim.edge, lineWidth: 1)
             }
         }
     }
 }
 
 enum GlassRim {
-    static func gradient(strong: Bool) -> LinearGradient {
-        LinearGradient(colors: [.white.opacity(strong ? 0.75 : 0.55), .white.opacity(0.08), .white.opacity(strong ? 0.35 : 0.25)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
+    static let edge = LinearGradient(stops: [
+        .init(color: .white.opacity(0.55), location: 0),
+        .init(color: .white.opacity(0.10), location: 0.22),
+        .init(color: .white.opacity(0.06), location: 0.78),
+        .init(color: .white.opacity(0.42), location: 1)
+    ], startPoint: .top, endPoint: .bottom)
 }
 
 /// A smaller pane sitting on the background.
@@ -203,13 +204,9 @@ struct GlassPane<S: InsettableShape>: View {
     let shape: S
 
     var body: some View {
-        if style.settings.isGlass {
-            shape.fill(LinearGradient(colors: [.white.opacity(style.palette.isDark ? 0.26 : 0.70), .white.opacity(style.palette.isDark ? 0.08 : 0.30)],
-                                      startPoint: .top, endPoint: .bottom))
-                .overlay { shape.strokeBorder(GlassRim.gradient(strong: false), lineWidth: 0.8) }
-        } else {
-            shape.fill(style.palette.faint)
-        }
+        shape.fill(LinearGradient(colors: [style.palette.text.opacity(0.17), style.palette.text.opacity(0.07)],
+                                  startPoint: .top, endPoint: .bottom))
+            .overlay { shape.strokeBorder(GlassRim.edge, lineWidth: 0.7) }
     }
 }
 
@@ -224,47 +221,3 @@ extension View {
     }
 }
 
-struct StarLattice: Shape {
-    var tile: CGFloat = 46
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        var y: CGFloat = 0
-        while y <= rect.height + tile {
-            var x: CGFloat = 0
-            while x <= rect.width + tile {
-                StarLattice.addStar(to: &path, center: CGPoint(x: x, y: y), radius: tile * 0.5)
-                x += tile
-            }
-            y += tile
-        }
-        return path
-    }
-
-    static func addStar(to path: inout Path, center: CGPoint, radius: CGFloat) {
-        // {8/2} star outline: inner radius is where the two squares cross.
-        let inner = radius * 0.7654
-        for i in 0..<16 {
-            let r = i % 2 == 0 ? radius : inner
-            let angle = CGFloat(i) * .pi / 8
-            let point = CGPoint(x: center.x + r * cos(angle), y: center.y + r * sin(angle))
-            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
-        }
-        path.closeSubpath()
-    }
-}
-
-struct StarShape: InsettableShape {
-    var inset: CGFloat = 0
-    func inset(by amount: CGFloat) -> StarShape {
-        var copy = self
-        copy.inset += amount
-        return copy
-    }
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let radius = min(rect.width, rect.height) / 2 - inset
-        StarLattice.addStar(to: &path, center: CGPoint(x: rect.midX, y: rect.midY), radius: max(0, radius))
-        return path
-    }
-}

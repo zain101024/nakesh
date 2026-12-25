@@ -7,8 +7,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
-    MARKETING_VERSION: "1.3.0"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "1.4.0"
+    CURRENT_PROJECT_VERSION: "5"
     TARGETED_DEVICE_FAMILY: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: "NO"
 targets:
@@ -40,11 +40,20 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSLocationWhenInUseUsageDescription: نستخدم موقعك لحساب مواقيت الصلاة على جهازك فقط.
         UIAppFonts: &fonts
-          - Amiri-Regular.ttf
+          - Scheherazade.ttf
           - Amiri-Bold.ttf
-          - ArefRuqaa-Regular.ttf
+          - AmiriQuran.ttf
+          - Katibeh.ttf
+          - Mirza.ttf
+          - Lateef.ttf
+          - Gulzar.ttf
           - ArefRuqaa-Bold.ttf
+          - Rakkas.ttf
+          - Jomhuria.ttf
           - ReemKufi.ttf
+          - Qahiri.ttf
+          - ElMessiri.ttf
+          - Alexandria.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.naqsh.widgets

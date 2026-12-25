@@ -44,6 +44,12 @@ jobs:
       - name: Publish release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release create "build-${{ github.run_number }}" Naqsh.ipa --target "$GITHUB_SHA" --title "Naqsh ${{ github.run_number }}" --notes "Unsigned IPA"
+      - name: Save IPA
+        run: |
+          mkdir -p out/shots && cp Naqsh.ipa out/ && true
+          cd out && rm -rf .git && git init -qb ci-output && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Output of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output
       - name: Simulator screenshots
         continue-on-error: true
         run: |
@@ -59,19 +65,21 @@ jobs:
           ls -d build/Build/Products/Release-iphoneos/Naqsh.app/LaunchScreen.storyboardc
           for t in 0 1 2 3; do
             xcrun simctl launch --terminate-running-process "$UDID" com.naqsh.widgets -tab $t
-            sleep 12
+            sleep 5
             xcrun simctl io "$UDID" screenshot shots/tab$t.png
           done
           xcrun simctl launch --terminate-running-process "$UDID" com.naqsh.widgets -tab 0 -end 1
           sleep 6
           xcrun simctl io "$UDID" screenshot shots/end.png
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
           TEST_RUNNER_SHOT_DIR="$PWD/shots" xcodebuild test -project Naqsh.xcodeproj -scheme NaqshUITests -destination "id=$UDID" -derivedDataPath simbuild > uitest.log 2>&1 || true
           grep -E "error:|Test Case|SUCCEEDED|FAILED" uitest.log | tail -20 > shots/uitest.txt || true
+          fi
           xcrun simctl spawn "$UDID" pluginkit -m -p com.apple.widgetkit-extension > shots/extensions.txt 2>&1 || true
           ls ~/Library/Logs/DiagnosticReports | grep -i naqsh >> shots/crashes.txt || true
       - name: Save results to the ci-output branch
         run: |
-          mkdir -p out/shots && cp Naqsh.ipa out/ && cp -R shots/. out/shots/ || true
+          rm -rf out/.git; mkdir -p out/shots && cp Naqsh.ipa out/ && cp -R shots/. out/shots/ || true
           cd out && git init -qb ci-output && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Output of $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output

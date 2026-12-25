@@ -17,10 +17,6 @@ struct StudioView: View {
                         .glassRows()
                     }
                     Section("الثيم") { themes }.glassRows()
-                    Section("الزجاج") {
-                        Toggle("خلفيات وأشكال زجاجية", isOn: $model.settings.isGlass)
-                    }
-                    .glassRows()
                     Section {
                         Picker("غيّر النص كل", selection: $model.settings.quoteEvery) {
                             ForEach(AppSettings.quoteIntervals, id: \.self) { Text(interval($0)).tag($0) }
@@ -42,7 +38,6 @@ struct StudioView: View {
                     }
                     .glassRows()
                     Section("التفاصيل") {
-                        Toggle("زخرفة النجمة في الخلفية", isOn: $model.settings.pattern)
                         Toggle("أرقام عربية (١٢٣)", isOn: $model.settings.arabicDigits)
                         Toggle("نظام ٢٤ ساعة", isOn: $model.settings.use24h)
                     }
@@ -109,16 +104,27 @@ struct StudioView: View {
     }
 
     private var fonts: some View {
-        ForEach(FontChoice.selectable) { font in
-            Button { model.settings.font = font } label: {
-                HStack {
-                    Text(font.title).font(WidgetStyle(settings: model.settings, font: font).font(20))
-                    Spacer()
-                    if model.settings.font == font { Image(systemName: "checkmark").foregroundStyle(.tint) }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+            ForEach(FontChoice.selectable) { font in
+                let selected = model.settings.font == font
+                Button { model.settings.font = font } label: {
+                    VStack(spacing: 2) {
+                        Calligraphy("الجُمُعَة", 27, WidgetStyle(settings: model.settings, font: font).onDark, color: .white)
+                        Text(font.title).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(selected ? Color.white : Color.white.opacity(0.12), lineWidth: selected ? 2 : 0.7)
+                    }
                 }
-                .foregroundStyle(Color.primary)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .padding(.vertical, 8)
     }
 
     private func theme(for kind: WidgetKind) -> Binding<ThemeChoice> {
@@ -152,7 +158,7 @@ struct ThemeSwatch: View {
             VStack(spacing: 7) {
                 ZStack {
                     ThemeBackground(style: WidgetStyle(settings: settings, theme: theme), corner: 16)
-                    StarShape().stroke(palette.accent, lineWidth: 2).padding(16)
+                    Text(verbatim: "ن").font(.custom("ScheherazadeNew-Bold", fixedSize: 30)).foregroundStyle(palette.text)
                 }
                 .aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

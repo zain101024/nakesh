@@ -1,23 +1,26 @@
 import AppIntents
 import SwiftUI
 
-/// Grey glass only, plus the user's own colours.
 enum ThemeChoice: String, Codable, CaseIterable, Identifiable {
-    case app, grayGold, gold, white, custom
+    case app, midnight, midnightGold, gray, slate, olive, sage, stone, custom
     var id: String { rawValue }
 
-    /// Themes from older versions fall back to the grey-and-gold default.
+    /// Themes from older versions fall back to the default.
     init(from decoder: Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
-        self = ThemeChoice(rawValue: raw) ?? .grayGold
+        self = ThemeChoice(rawValue: raw) ?? .midnight
     }
 
     var title: String {
         switch self {
         case .app: return "زي التطبيق"
-        case .grayGold: return "أبيض وذهبي"
-        case .gold: return "ذهبي"
-        case .white: return "أبيض"
+        case .midnight: return "ليلي"
+        case .midnightGold: return "ليلي وذهبي"
+        case .gray: return "رمادي"
+        case .slate: return "كحلي"
+        case .olive: return "زيتي"
+        case .sage: return "أخضر هادي"
+        case .stone: return "حجري"
         case .custom: return "ألواني"
         }
     }
@@ -25,26 +28,54 @@ enum ThemeChoice: String, Codable, CaseIterable, Identifiable {
     static var selectable: [ThemeChoice] { allCases.filter { $0 != .app } }
 }
 
-enum FontChoice: String, AppEnum, Codable, CaseIterable, Identifiable {
-    case app, amiri, ruqaa, kufi, system
+enum FontChoice: String, Codable, CaseIterable, Identifiable {
+    case app, scheherazade, naskh, quran, katibeh, mirza, lateef, nastaliq, ruqaa, rakkas, jomhuria, kufi, qahiri, messiri, alexandria, system
     var id: String { rawValue }
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "الخط"
-    static var caseDisplayRepresentations: [FontChoice: DisplayRepresentation] = [
-        .app: "زي التطبيق",
-        .amiri: "نسخ أميري",
-        .ruqaa: "رقعة",
-        .kufi: "كوفي",
-        .system: "حديث"
-    ]
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = FontChoice(rawValue: raw) ?? .scheherazade
+    }
 
     var title: String {
         switch self {
         case .app: return "زي التطبيق"
-        case .amiri: return "نسخ أميري"
+        case .scheherazade: return "شهرزاد"
+        case .naskh: return "نسخ"
+        case .quran: return "مصحف"
+        case .katibeh: return "كتيبة"
+        case .mirza: return "ميرزا"
+        case .lateef: return "لطيف"
+        case .nastaliq: return "نستعليق"
         case .ruqaa: return "رقعة"
+        case .rakkas: return "ركّاز"
+        case .jomhuria: return "جمهورية"
         case .kufi: return "كوفي"
-        case .system: return "حديث"
+        case .qahiri: return "كوفي قاهري"
+        case .messiri: return "المسيري"
+        case .alexandria: return "إسكندرية"
+        case .system: return "خط الآيفون"
+        }
+    }
+
+    /// PostScript name, and a factor that evens out how large each font draws.
+    var face: (name: String, scale: CGFloat)? {
+        switch self {
+        case .app, .system: return nil
+        case .scheherazade: return ("ScheherazadeNew-Bold", 1.0)
+        case .naskh: return ("Amiri-Bold", 1.0)
+        case .quran: return ("AmiriQuran-Regular", 0.92)
+        case .katibeh: return ("Katibeh-Regular", 1.15)
+        case .mirza: return ("Mirza-Bold", 1.0)
+        case .lateef: return ("Lateef-Bold", 1.2)
+        case .nastaliq: return ("Gulzar-Regular", 0.85)
+        case .ruqaa: return ("ArefRuqaa-Bold", 1.0)
+        case .rakkas: return ("Rakkas-Regular", 1.05)
+        case .jomhuria: return ("Jomhuria-Regular", 1.35)
+        case .kufi: return ("ReemKufi", 0.92)
+        case .qahiri: return ("Qahiri-Regular", 1.1)
+        case .messiri: return ("ElMessiri-Regular", 0.85)
+        case .alexandria: return ("Alexandria-Regular", 0.75)
         }
     }
 
