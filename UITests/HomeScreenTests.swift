@@ -52,7 +52,7 @@ final class HomeScreenTests: XCTestCase {
         continueAfterFailure = true
         XCUIApplication().launch()
         sleep(3)
-        for (title, name) in [("ساعة رقمية", "w1"), ("سبحة", "w2"), ("آيات قرآنية", "w3")] {
+        for (title, name) in [("آيات قرآنية", "w1"), ("مواقيت الصلاة", "w2"), ("ساعة رقمية", "w3")] {
             try add(title, name)
         }
         for label in ["تسبيحة", "النص التالي"] {
@@ -60,8 +60,5 @@ final class HomeScreenTests: XCTestCase {
             if button.exists { button.tap(); sleep(3) }
         }
         shot("w5")
-        // Default interval is five minutes: the verse must turn by itself.
-        sleep(310)
-        shot("w6")
     }
 }

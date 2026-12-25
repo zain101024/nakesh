@@ -23,7 +23,7 @@ struct Palette {
     /// Second light source behind the glass.
     let glow: Color
     let isDark: Bool
-    var soft: Color { text.opacity(0.72) }
+    var soft: Color { text.opacity(0.82) }
     var faint: Color { text.opacity(0.14) }
 
     private static func make(_ t: UInt32, _ b: UInt32, _ x: UInt32, _ a: UInt32, _ g: UInt32) -> Palette {
@@ -35,18 +35,11 @@ struct Palette {
 
     static func resolve(_ theme: ThemeChoice, _ s: AppSettings) -> Palette {
         switch theme {
-        case .app: return s.theme == .app ? resolve(.aurora, s) : resolve(s.theme, s)
-        case .aurora: return make(0x2B2A5E, 0x0D3B4C, 0xFFFFFF, 0x9BE8D8, 0xB06BD9)
-        case .frost: return make(0xEAF1FB, 0xCBD9EC, 0x14233A, 0x2563A8, 0xF3C6DC)
-        case .nile: return make(0x17324D, 0x07131F, 0xF3F0E6, 0xE3B65B, 0x3E7FB8)
-        case .siwa: return make(0xEAD7B7, 0xD3B488, 0x3B2A1A, 0x9A4A1C, 0xFFF3D9)
-        case .khan: return make(0x5A2E1B, 0x2A130B, 0xFBEBD8, 0xE79A54, 0xB5553A)
-        case .sinai: return make(0x0F7C80, 0x07474F, 0xF1FBF8, 0xFFD27A, 0x58D6C9)
-        case .ink: return make(0xFBFAF6, 0xEFECE3, 0x16161A, 0xB3261E, 0xFFFFFF)
-        case .saffron: return make(0xF2A81D, 0xD97B0B, 0x2B1600, 0x6B1D00, 0xFFE08A)
-        case .mint: return make(0xDDF1E4, 0xB5DCC5, 0x123A2A, 0x1C7A52, 0xFFFFFF)
-        case .hibiscus: return make(0x8E1640, 0x47081F, 0xFFEFF2, 0xFFB3A0, 0xE0559B)
-        case .custom: return make(s.customTop, s.customBottom, s.customText, s.customAccent, s.customAccent)
+        case .app: return s.theme == .app ? resolve(.grayGold, s) : resolve(s.theme, s)
+        case .grayGold: return make(0x66696F, 0x3A3D42, 0xFFFFFF, 0xF4CB6C, 0xD9DCE2)
+        case .gold: return make(0x66696F, 0x3A3D42, 0xF7D98F, 0xF4CB6C, 0xD9DCE2)
+        case .white: return make(0x66696F, 0x3A3D42, 0xFFFFFF, 0xFFFFFF, 0xD9DCE2)
+        case .custom: return make(s.customTop, s.customBottom, s.customText, s.customAccent, 0xD9DCE2)
         }
     }
 }
@@ -169,17 +162,21 @@ struct ThemeBackground: View {
         ZStack {
             LinearGradient(colors: [p.top, p.bottom], startPoint: .top, endPoint: .bottom)
             if style.settings.isGlass {
-                RadialGradient(colors: [p.glow.opacity(0.62), p.glow.opacity(0)],
+                RadialGradient(colors: [p.glow.opacity(p.isDark ? 0.30 : 0.60), p.glow.opacity(0)],
                                center: UnitPoint(x: 0.95, y: 0.05), startRadius: 0, endRadius: reach)
-                RadialGradient(colors: [p.accent.opacity(p.isDark ? 0.36 : 0.24), p.accent.opacity(0)],
+                RadialGradient(colors: [p.glow.opacity(p.isDark ? 0.16 : 0.30), p.glow.opacity(0)],
                                center: UnitPoint(x: 0.05, y: 1), startRadius: 0, endRadius: reach)
+            }
+            if fullScreen && p.isDark {
+                // Darker behind the panes, so the grey glass stands out.
+                Color.black.opacity(0.42)
             }
             if style.settings.pattern {
                 StarLattice().stroke(p.accent.opacity(0.10), lineWidth: 0.8)
             }
             if style.settings.isGlass && !fullScreen {
                 LinearGradient(stops: [
-                    .init(color: .white.opacity(p.isDark ? 0.20 : 0.55), location: 0),
+                    .init(color: .white.opacity(p.isDark ? 0.16 : 0.55), location: 0),
                     .init(color: .white.opacity(p.isDark ? 0.05 : 0.18), location: 0.38),
                     .init(color: .white.opacity(0), location: 0.40),
                     .init(color: .white.opacity(p.isDark ? 0.06 : 0.20), location: 1)

@@ -48,13 +48,15 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']][-1])")
+          RT=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and any('iPhone-13-Pro-Max' in t['identifier'] for t in x.get('supportedDeviceTypes',[]))]; print(sorted(r,key=lambda x:[int(n) for n in x['version'].split('.')])[-1]['identifier'])")
+          UDID=$(xcrun simctl create "Test 13 Pro Max" com.apple.CoreSimulator.SimDeviceType.iPhone-13-Pro-Max "$RT")
           xcodebuild -project Naqsh.xcodeproj -scheme Naqsh -destination "id=$UDID" -derivedDataPath simbuild build | grep -E "error:|BUILD"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array ar
           xcrun simctl install "$UDID" simbuild/Build/Products/Debug-iphonesimulator/Naqsh.app
           mkdir -p shots
+          ls -d build/Build/Products/Release-iphoneos/Naqsh.app/LaunchScreen.storyboardc
           for t in 0 1 2 3; do
             xcrun simctl launch --terminate-running-process "$UDID" com.naqsh.widgets -tab $t
             sleep 12

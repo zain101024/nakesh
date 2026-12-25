@@ -1,39 +1,23 @@
 import AppIntents
 import SwiftUI
 
-enum ThemeChoice: String, AppEnum, Codable, CaseIterable, Identifiable {
-    case app, aurora, frost, nile, siwa, khan, sinai, ink, saffron, mint, hibiscus, custom
+/// Grey glass only, plus the user's own colours.
+enum ThemeChoice: String, Codable, CaseIterable, Identifiable {
+    case app, grayGold, gold, white, custom
     var id: String { rawValue }
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "الثيم"
-    static var caseDisplayRepresentations: [ThemeChoice: DisplayRepresentation] = [
-        .app: "زي التطبيق",
-        .aurora: "زجاج الشفق",
-        .frost: "زجاج أبيض",
-        .nile: "ليل النيل",
-        .siwa: "رمال سيوة",
-        .khan: "نحاس الخان",
-        .sinai: "فيروز سيناء",
-        .ink: "حبر وورق",
-        .saffron: "زعفران",
-        .mint: "نعناع",
-        .hibiscus: "كركديه",
-        .custom: "ألواني"
-    ]
+    /// Themes from older versions fall back to the grey-and-gold default.
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = ThemeChoice(rawValue: raw) ?? .grayGold
+    }
 
     var title: String {
         switch self {
         case .app: return "زي التطبيق"
-        case .aurora: return "زجاج الشفق"
-        case .frost: return "زجاج أبيض"
-        case .nile: return "ليل النيل"
-        case .siwa: return "رمال سيوة"
-        case .khan: return "نحاس الخان"
-        case .sinai: return "فيروز سيناء"
-        case .ink: return "حبر وورق"
-        case .saffron: return "زعفران"
-        case .mint: return "نعناع"
-        case .hibiscus: return "كركديه"
+        case .grayGold: return "أبيض وذهبي"
+        case .gold: return "ذهبي"
+        case .white: return "أبيض"
         case .custom: return "ألواني"
         }
     }

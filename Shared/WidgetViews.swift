@@ -69,7 +69,7 @@ struct PrayerView: View {
                 Image(systemName: m.next.kind.symbol).font(.system(size: 15)).foregroundStyle(style.palette.accent)
             }
             Spacer(minLength: 0)
-            Text(m.next.name).font(style.font(30, bold: true)).foregroundStyle(style.palette.text)
+            Text(m.next.name).font(style.font(32, bold: true)).foregroundStyle(style.palette.text)
             Text(style.time(m.next.date, zone: place.timeZone))
                 .font(style.font(20)).foregroundStyle(style.palette.soft)
             countdown(m, size: 19)
