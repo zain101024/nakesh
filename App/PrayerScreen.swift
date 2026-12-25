@@ -9,6 +9,7 @@ struct PrayerScreen: View {
         NavigationStack {
             Form {
                 Section { table }
+                Group {
                 Section("المكان") {
                     Toggle("استخدم موقعي الحالي", isOn: gps)
                     if let message = locator.message {
@@ -38,7 +39,10 @@ struct PrayerScreen: View {
                         row("فرق الأيام", signed(model.settings.hijriOffset))
                     }
                 }
+                }
+                .glassRows()
             }
+            .onBackdrop()
             .navigationTitle("الصلاة")
         }
         .onChange(of: locator.fix) { _, fix in

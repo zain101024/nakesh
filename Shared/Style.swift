@@ -20,32 +20,40 @@ struct Palette {
     let bottom: Color
     let text: Color
     let accent: Color
-    var soft: Color { text.opacity(0.68) }
-    var faint: Color { text.opacity(0.16) }
+    /// Second light source behind the glass.
+    let glow: Color
+    let isDark: Bool
+    var soft: Color { text.opacity(0.72) }
+    var faint: Color { text.opacity(0.14) }
 
-    private static func make(_ t: UInt32, _ b: UInt32, _ x: UInt32, _ a: UInt32) -> Palette {
-        Palette(top: Color(hex: t), bottom: Color(hex: b), text: Color(hex: x), accent: Color(hex: a))
+    private static func make(_ t: UInt32, _ b: UInt32, _ x: UInt32, _ a: UInt32, _ g: UInt32) -> Palette {
+        let r = Double((t >> 16) & 0xFF), gr = Double((t >> 8) & 0xFF), bl = Double(t & 0xFF)
+        let luminance = 0.299 * r + 0.587 * gr + 0.114 * bl
+        return Palette(top: Color(hex: t), bottom: Color(hex: b), text: Color(hex: x),
+                       accent: Color(hex: a), glow: Color(hex: g), isDark: luminance < 140)
     }
 
     static func resolve(_ theme: ThemeChoice, _ s: AppSettings) -> Palette {
         switch theme {
-        case .app: return s.theme == .app ? resolve(.nile, s) : resolve(s.theme, s)
-        case .nile: return make(0x17324D, 0x07131F, 0xF3F0E6, 0xE3B65B)
-        case .siwa: return make(0xEAD7B7, 0xD3B488, 0x3B2A1A, 0x9A4A1C)
-        case .khan: return make(0x5A2E1B, 0x2A130B, 0xFBEBD8, 0xE79A54)
-        case .sinai: return make(0x0F7C80, 0x07474F, 0xF1FBF8, 0xFFD27A)
-        case .ink: return make(0xFBFAF6, 0xEFECE3, 0x16161A, 0xB3261E)
-        case .saffron: return make(0xF2A81D, 0xD97B0B, 0x2B1600, 0x6B1D00)
-        case .mint: return make(0xDDF1E4, 0xB5DCC5, 0x123A2A, 0x1C7A52)
-        case .hibiscus: return make(0x8E1640, 0x47081F, 0xFFEFF2, 0xFFB3A0)
-        case .custom: return make(s.customTop, s.customBottom, s.customText, s.customAccent)
+        case .app: return s.theme == .app ? resolve(.aurora, s) : resolve(s.theme, s)
+        case .aurora: return make(0x2B2A5E, 0x0D3B4C, 0xFFFFFF, 0x9BE8D8, 0xB06BD9)
+        case .frost: return make(0xEAF1FB, 0xCBD9EC, 0x14233A, 0x2563A8, 0xF3C6DC)
+        case .nile: return make(0x17324D, 0x07131F, 0xF3F0E6, 0xE3B65B, 0x3E7FB8)
+        case .siwa: return make(0xEAD7B7, 0xD3B488, 0x3B2A1A, 0x9A4A1C, 0xFFF3D9)
+        case .khan: return make(0x5A2E1B, 0x2A130B, 0xFBEBD8, 0xE79A54, 0xB5553A)
+        case .sinai: return make(0x0F7C80, 0x07474F, 0xF1FBF8, 0xFFD27A, 0x58D6C9)
+        case .ink: return make(0xFBFAF6, 0xEFECE3, 0x16161A, 0xB3261E, 0xFFFFFF)
+        case .saffron: return make(0xF2A81D, 0xD97B0B, 0x2B1600, 0x6B1D00, 0xFFE08A)
+        case .mint: return make(0xDDF1E4, 0xB5DCC5, 0x123A2A, 0x1C7A52, 0xFFFFFF)
+        case .hibiscus: return make(0x8E1640, 0x47081F, 0xFFEFF2, 0xFFB3A0, 0xE0559B)
+        case .custom: return make(s.customTop, s.customBottom, s.customText, s.customAccent, s.customAccent)
         }
     }
 }
 
 /// Ids carry a version: a placed widget cannot change its configuration type.
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case prayer, hijri, month, digital, analog, quran, adhkar, wisdom, tasbih, progress
+    case prayer, hijri, month, digital, analog, quran, hadith, adhkar, wisdom, tasbih, progress
     var id: String { "naqsh2." + rawValue }
     var title: String {
         switch self {
@@ -55,6 +63,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .digital: return "ساعة رقمية"
         case .analog: return "ساعة عقارب"
         case .quran: return "آيات قرآنية"
+        case .hadith: return "أحاديث نبوية"
         case .adhkar: return "أذكار"
         case .wisdom: return "حكم وأمثال"
         case .tasbih: return "سبحة"
@@ -146,17 +155,74 @@ struct DateInfo {
     }
 }
 
-/// Eight-pointed star lattice over a gradient.
+/// Coloured light seen through a pane of glass: gradient, two glows, a sheen and a bright rim.
 struct ThemeBackground: View {
     let style: WidgetStyle
+    var corner: CGFloat = 24
+    /// Full-screen use has no rim and wider glows.
+    var fullScreen = false
+    var rim = true
 
     var body: some View {
+        let p = style.palette
+        let reach: CGFloat = fullScreen ? 520 : 230
         ZStack {
-            LinearGradient(colors: [style.palette.top, style.palette.bottom],
-                           startPoint: .top, endPoint: .bottom)
-            if style.settings.pattern {
-                StarLattice().stroke(style.palette.accent.opacity(0.11), lineWidth: 0.8)
+            LinearGradient(colors: [p.top, p.bottom], startPoint: .top, endPoint: .bottom)
+            if style.settings.isGlass {
+                RadialGradient(colors: [p.glow.opacity(0.62), p.glow.opacity(0)],
+                               center: UnitPoint(x: 0.95, y: 0.05), startRadius: 0, endRadius: reach)
+                RadialGradient(colors: [p.accent.opacity(p.isDark ? 0.36 : 0.24), p.accent.opacity(0)],
+                               center: UnitPoint(x: 0.05, y: 1), startRadius: 0, endRadius: reach)
             }
+            if style.settings.pattern {
+                StarLattice().stroke(p.accent.opacity(0.10), lineWidth: 0.8)
+            }
+            if style.settings.isGlass && !fullScreen {
+                LinearGradient(stops: [
+                    .init(color: .white.opacity(p.isDark ? 0.20 : 0.55), location: 0),
+                    .init(color: .white.opacity(p.isDark ? 0.05 : 0.18), location: 0.38),
+                    .init(color: .white.opacity(0), location: 0.40),
+                    .init(color: .white.opacity(p.isDark ? 0.06 : 0.20), location: 1)
+                ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                if rim {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .strokeBorder(GlassRim.gradient(strong: true), lineWidth: 1.4)
+                }
+            }
+        }
+    }
+}
+
+enum GlassRim {
+    static func gradient(strong: Bool) -> LinearGradient {
+        LinearGradient(colors: [.white.opacity(strong ? 0.75 : 0.55), .white.opacity(0.08), .white.opacity(strong ? 0.35 : 0.25)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// A smaller pane sitting on the background.
+struct GlassPane<S: InsettableShape>: View {
+    let style: WidgetStyle
+    let shape: S
+
+    var body: some View {
+        if style.settings.isGlass {
+            shape.fill(LinearGradient(colors: [.white.opacity(style.palette.isDark ? 0.26 : 0.70), .white.opacity(style.palette.isDark ? 0.08 : 0.30)],
+                                      startPoint: .top, endPoint: .bottom))
+                .overlay { shape.strokeBorder(GlassRim.gradient(strong: false), lineWidth: 0.8) }
+        } else {
+            shape.fill(style.palette.faint)
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func glassPane<S: InsettableShape>(_ style: WidgetStyle, in shape: S, visible: Bool = true) -> some View {
+        if visible {
+            background { GlassPane(style: style, shape: shape) }
+        } else {
+            self
         }
     }
 }
@@ -191,10 +257,17 @@ struct StarLattice: Shape {
     }
 }
 
-struct StarShape: Shape {
+struct StarShape: InsettableShape {
+    var inset: CGFloat = 0
+    func inset(by amount: CGFloat) -> StarShape {
+        var copy = self
+        copy.inset += amount
+        return copy
+    }
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        StarLattice.addStar(to: &path, center: CGPoint(x: rect.midX, y: rect.midY), radius: min(rect.width, rect.height) / 2)
+        let radius = min(rect.width, rect.height) / 2 - inset
+        StarLattice.addStar(to: &path, center: CGPoint(x: rect.midX, y: rect.midY), radius: max(0, radius))
         return path
     }
 }

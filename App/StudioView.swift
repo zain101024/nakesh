@@ -9,9 +9,30 @@ struct StudioView: View {
             VStack(spacing: 0) {
                 preview
                 Form {
-                    Section("الثيم") { themes }
-                    if model.settings.theme == .custom { customColors }
-                    Section("الخط") { fonts }
+                    if !Store.isShared {
+                        Section {
+                            Label("التوقيع الحالي لا يوصل إعداداتك للويدجز، وستعمل بالشكل الأساسي.", systemImage: "exclamationmark.triangle.fill")
+                                .font(.footnote)
+                        }
+                        .glassRows()
+                    }
+                    Section("الثيم") { themes }.glassRows()
+                    Section("الزجاج") {
+                        Toggle("خلفيات وأشكال زجاجية", isOn: $model.settings.isGlass)
+                    }
+                    .glassRows()
+                    Section {
+                        Picker("غيّر النص كل", selection: $model.settings.quoteEvery) {
+                            ForEach(AppSettings.quoteIntervals, id: \.self) { Text(interval($0)).tag($0) }
+                        }
+                    } header: {
+                        Text("الآيات والأحاديث والأذكار")
+                    } footer: {
+                        Text("قد يؤخر الآيفون التقليب أحيانًا لتوفير البطارية.")
+                    }
+                    .glassRows()
+                    if model.settings.theme == .custom { customColors.glassRows() }
+                    Section("الخط") { fonts }.glassRows()
                     Section("ثيم مختلف لويدجت معين") {
                         ForEach(WidgetKind.allCases) { kind in
                             Picker(kind.title, selection: theme(for: kind)) {
@@ -19,14 +40,16 @@ struct StudioView: View {
                             }
                         }
                     }
+                    .glassRows()
                     Section("التفاصيل") {
                         Toggle("زخرفة النجمة في الخلفية", isOn: $model.settings.pattern)
                         Toggle("أرقام عربية (١٢٣)", isOn: $model.settings.arabicDigits)
                         Toggle("نظام ٢٤ ساعة", isOn: $model.settings.use24h)
                     }
+                    .glassRows()
                 }
             }
-            .background(Color(.systemGroupedBackground))
+            .onBackdrop()
             .navigationTitle("الاستوديو")
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -51,21 +74,29 @@ struct StudioView: View {
                 Text("آية").tag(3)
             }
             .pickerStyle(.segmented)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
         }
         .padding(.vertical, 12)
     }
 
-    private var themes: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
-                ForEach(ThemeChoice.selectable) { theme in
-                    ThemeSwatch(theme: theme, settings: model.settings) { model.settings.theme = theme }
-                }
-            }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 6)
+    private func interval(_ minutes: Int) -> String {
+        switch minutes {
+        case 1: return "دقيقة"
+        case 5: return "٥ دقائق"
+        case 15: return "١٥ دقيقة"
+        case 30: return "نصف ساعة"
+        case 60: return "ساعة"
+        default: return "٤ ساعات"
         }
+    }
+
+    private var themes: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 14) {
+            ForEach(ThemeChoice.selectable) { theme in
+                ThemeSwatch(theme: theme, settings: model.settings) { model.settings.theme = theme }
+            }
+        }
+        .padding(.vertical, 8)
     }
 
     private var customColors: some View {
@@ -83,7 +114,7 @@ struct StudioView: View {
                 HStack {
                     Text(font.title).font(WidgetStyle(settings: model.settings, font: font).font(20))
                     Spacer()
-                    if model.settings.font == font { Image(systemName: "checkmark").foregroundStyle(Theme.brand) }
+                    if model.settings.font == font { Image(systemName: "checkmark").foregroundStyle(.tint) }
                 }
                 .foregroundStyle(Color.primary)
             }
@@ -118,20 +149,20 @@ struct ThemeSwatch: View {
         let palette = Palette.resolve(theme, settings)
         let selected = settings.theme == theme
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: 7) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(LinearGradient(colors: [palette.top, palette.bottom], startPoint: .top, endPoint: .bottom))
+                    ThemeBackground(style: WidgetStyle(settings: settings, theme: theme), corner: 16)
                     StarShape().stroke(palette.accent, lineWidth: 2).padding(16)
                 }
-                .frame(width: 64, height: 64)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(selected ? Theme.brand : Color.clear, lineWidth: 3).padding(-4)
-                )
-                Text(theme.title).font(.caption).foregroundStyle(Color.primary).lineLimit(1)
+                .aspectRatio(1, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 19, style: .continuous)
+                        .stroke(selected ? Color.primary : Color.clear, lineWidth: 2.5).padding(-4)
+                }
+                .padding(.horizontal, 5)
+                Text(theme.title).font(.caption2).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.top, 4)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

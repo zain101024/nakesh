@@ -52,7 +52,7 @@ final class HomeScreenTests: XCTestCase {
         continueAfterFailure = true
         XCUIApplication().launch()
         sleep(3)
-        for (title, name) in [("ساعة رقمية", "w1"), ("سبحة", "w2"), ("آيات قرآنية", "w3"), ("ساعة عقارب", "w4")] {
+        for (title, name) in [("ساعة رقمية", "w1"), ("سبحة", "w2"), ("آيات قرآنية", "w3"), ("تقويم الشهر", "w4")] {
             try add(title, name)
         }
         for label in ["تسبيحة", "النص التالي"] {

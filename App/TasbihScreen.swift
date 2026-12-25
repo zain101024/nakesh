@@ -6,7 +6,7 @@ struct TasbihScreen: View {
     var body: some View {
         let style = model.style
         ZStack {
-            ThemeBackground(style: style).ignoresSafeArea(edges: .top)
+            Backdrop()
             VStack(spacing: 20) {
                 Menu {
                     ForEach(Tasbih.phrases.indices, id: \.self) { i in
@@ -35,17 +35,19 @@ struct TasbihScreen: View {
             }
             .padding(28)
         }
+        .modifier(ClearTabBar())
     }
 
     private func ring(_ style: WidgetStyle) -> some View {
         let inRound = model.count == 0 ? 0 : (model.count - 1) % Tasbih.target + 1
         let fraction = Double(inRound) / Double(Tasbih.target)
         return ZStack {
-            Circle().fill(style.palette.faint)
+            GlassPane(style: style, shape: Circle())
             Circle().stroke(style.palette.faint, lineWidth: 16)
             Circle().trim(from: 0, to: fraction)
                 .stroke(style.palette.accent, style: StrokeStyle(lineWidth: 16, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .environment(\.layoutDirection, .leftToRight)
                 .animation(.snappy, value: fraction)
             StarShape().stroke(style.palette.accent.opacity(0.35), lineWidth: 1).padding(30)
             Text(style.digits(model.count)).font(style.font(84, bold: true)).foregroundStyle(style.palette.text)

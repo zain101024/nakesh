@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftUI
+import WidgetKit
 
 enum WSize: CaseIterable {
     case small, medium, large
@@ -8,6 +9,24 @@ enum WSize: CaseIterable {
         case .small: return CGSize(width: 158, height: 158)
         case .medium: return CGSize(width: 338, height: 158)
         case .large: return CGSize(width: 338, height: 354)
+        }
+    }
+}
+
+/// Lays a widget out at its design size, then scales it to the real frame,
+/// so proportions match on every iPhone.
+struct FittedWidget<Content: View>: View {
+    let size: WSize
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = max(0.1, geo.size.width / size.frame.width)
+            content()
+                .padding(14)
+                .frame(width: size.frame.width, height: geo.size.height / scale)
+                .scaleEffect(scale)
+                .frame(width: geo.size.width, height: geo.size.height)
         }
     }
 }
@@ -90,15 +109,15 @@ struct PrayerView: View {
     private func column(_ item: PrayerTime, active: Bool) -> some View {
         VStack(spacing: 2) {
             Image(systemName: item.kind.symbol).font(.system(size: 13)).frame(height: 16)
-            Text(item.name).font(style.font(14)).frame(height: 18)
-            Text(style.time(item.date, zone: place.timeZone)).font(style.font(16, bold: true)).frame(height: 19)
+            Text(item.name).font(style.font(15)).frame(height: 20)
+            Text(style.time(item.date, zone: place.timeZone)).font(style.font(18, bold: true)).frame(height: 22)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .foregroundStyle(active ? style.palette.accent : style.palette.text)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 5)
-        .background(active ? style.palette.faint : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+        .glassPane(style, in: RoundedRectangle(cornerRadius: 13, style: .continuous), visible: active)
     }
 
     private func large(_ m: PrayerEngine.Moment) -> some View {
@@ -129,7 +148,7 @@ struct PrayerView: View {
         .foregroundStyle(active ? style.palette.accent : style.palette.text)
         .padding(.horizontal, 10)
         .frame(maxHeight: .infinity)
-        .background(active ? style.palette.faint : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+        .glassPane(style, in: RoundedRectangle(cornerRadius: 13, style: .continuous), visible: active)
     }
 }
 
@@ -171,7 +190,7 @@ struct HijriView: View {
 
     private func medallion(_ info: DateInfo, side: CGFloat, digit: CGFloat) -> some View {
         ZStack {
-            StarShape().fill(style.palette.faint)
+            GlassPane(style: style, shape: StarShape())
             StarShape().stroke(style.palette.accent, lineWidth: 1.5)
             Text(style.digits(info.hijriDay))
                 .font(style.font(digit, bold: true))
@@ -182,6 +201,8 @@ struct HijriView: View {
 }
 
 struct MonthView: View {
+    /// Clear and tinted home screens flatten colours, so today's mark must not hide its number.
+    @Environment(\.widgetRenderingMode) private var mode
     let date: Date
     let style: WidgetStyle
     let size: WSize
@@ -253,9 +274,9 @@ struct MonthView: View {
         let isToday = day == today
         return Text(day.map { style.digits($0) } ?? "")
             .font(.system(size: font, weight: isToday ? .bold : .regular, design: .rounded))
-            .foregroundStyle(isToday ? style.palette.bottom : style.palette.text)
+            .foregroundStyle(isToday && mode == .fullColor ? style.palette.bottom : style.palette.text)
             .frame(width: font * 1.7, height: font * 1.7)
-            .background(isToday ? style.palette.accent : Color.clear, in: Circle())
+            .background(isToday ? style.palette.accent.opacity(mode == .fullColor ? 1 : 0.3) : Color.clear, in: Circle())
             .frame(maxWidth: .infinity)
     }
 }
@@ -345,7 +366,7 @@ struct QuoteView: View {
     let size: WSize
 
     var body: some View {
-        let quote = Quotes.current(category, at: date)
+        let quote = Quotes.current(category, at: date, minutes: style.settings.quoteEvery)
         VStack(spacing: 4) {
             Text(quote.text)
                 .font(style.font(textSize, bold: false))
@@ -361,7 +382,7 @@ struct QuoteView: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(style.palette.accent)
                         .frame(width: 30, height: 30)
-                        .background(style.palette.faint, in: Circle())
+                        .glassPane(style, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("النص التالي")
@@ -372,8 +393,8 @@ struct QuoteView: View {
 
     private var textSize: CGFloat {
         switch size {
-        case .small: return 23
-        case .medium: return 30
+        case .small: return 24
+        case .medium: return 32
         case .large: return 44
         }
     }
@@ -400,7 +421,7 @@ struct TasbihView: View {
                     Button(intent: TasbihNextIntent()) {
                         Text("الذكر التالي").font(style.font(14)).foregroundStyle(style.palette.accent)
                             .padding(.horizontal, 12).padding(.vertical, 4)
-                            .background(style.palette.faint, in: Capsule())
+                            .glassPane(style, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -416,10 +437,12 @@ struct TasbihView: View {
         let inRound = count == 0 ? 0 : (count - 1) % Tasbih.target + 1
         let fraction = Double(inRound) / Double(Tasbih.target)
         return ZStack {
+            GlassPane(style: style, shape: Circle())
             Circle().stroke(style.palette.faint, lineWidth: 9)
             Circle().trim(from: 0, to: fraction)
                 .stroke(style.palette.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .environment(\.layoutDirection, .leftToRight)
             VStack(spacing: 0) {
                 Text(style.digits(count)).font(style.font(34, bold: true)).foregroundStyle(style.palette.text)
                 if size == .small {
@@ -504,6 +527,7 @@ struct TimeProgressView: View {
                 Circle().trim(from: 0, to: item.fraction)
                     .stroke(style.palette.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                .environment(\.layoutDirection, .leftToRight)
                 Text(percent(item)).font(style.font(18, bold: true)).foregroundStyle(style.palette.text)
                     .lineLimit(1).minimumScaleFactor(0.6).padding(10)
             }

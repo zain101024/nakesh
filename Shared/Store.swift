@@ -38,13 +38,13 @@ enum Store {
 }
 
 struct AppSettings: Codable, Equatable {
-    var theme: ThemeChoice = .nile
+    var theme: ThemeChoice = .aurora
     var font: FontChoice = .amiri
     var customTop: UInt32 = 0x14213D
     var customBottom: UInt32 = 0x0B1020
     var customText: UInt32 = 0xFFFFFF
     var customAccent: UInt32 = 0xFCA311
-    var pattern = true
+    var pattern = false
     var arabicDigits = true
     var use24h = false
     var hijriOffset = 0
@@ -57,6 +57,19 @@ struct AppSettings: Codable, Equatable {
     var hanafiAsr = false
     var adjustments: [Int] = [0, 0, 0, 0, 0, 0]
     var widgetThemes: [String: ThemeChoice]?
+    // Added in 1.2; optional so settings saved by older versions still load.
+    var glass: Bool?
+    var quoteMinutes: Int?
+
+    static let quoteIntervals = [1, 5, 15, 30, 60, 240]
+    var isGlass: Bool {
+        get { glass ?? true }
+        set { glass = newValue }
+    }
+    var quoteEvery: Int {
+        get { quoteMinutes ?? 5 }
+        set { quoteMinutes = newValue }
+    }
 
     private static let key = "settings.v1"
 

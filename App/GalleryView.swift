@@ -8,14 +8,14 @@ struct GalleryView: View {
         NavigationStack {
             TimelineView(.everyMinute) { timeline in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 28) {
+                    LazyVStack(spacing: 30) {
                         sections(timeline.date)
                     }
-                    .padding(.vertical, 16)
+                    .padding(.vertical, 12)
                 }
                 .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "end") ? .bottom : .top)
             }
-            .background(Color(.systemGroupedBackground))
+            .onBackdrop()
             .navigationTitle("نقش")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -26,54 +26,80 @@ struct GalleryView: View {
         }
     }
 
+    private func style(_ kind: WidgetKind) -> WidgetStyle { WidgetStyle(kind: kind, settings: model.settings) }
+
+    private func prayer(_ now: Date, _ size: WSize) -> some View {
+        WidgetPreview(style: style(.prayer), size: size) {
+            PrayerView(date: now, style: style(.prayer), place: model.settings.place(), size: size)
+        }
+    }
+    private func hijri(_ now: Date, _ size: WSize) -> some View {
+        WidgetPreview(style: style(.hijri), size: size) { HijriView(date: now, style: style(.hijri), size: size) }
+    }
+    private func month(_ now: Date, _ size: WSize) -> some View {
+        WidgetPreview(style: style(.month), size: size) { MonthView(date: now, style: style(.month), size: size) }
+    }
+    private func digital(_ now: Date, _ size: WSize) -> some View {
+        WidgetPreview(style: style(.digital), size: size) { DigitalClockView(date: now, style: style(.digital), size: size) }
+    }
+    private func analog(_ now: Date, _ size: WSize) -> some View {
+        WidgetPreview(style: style(.analog), size: size) { AnalogClockView(date: now, style: style(.analog)) }
+    }
+    private func tasbih(_ size: WSize) -> some View {
+        WidgetPreview(style: style(.tasbih), size: size) { TasbihView(style: style(.tasbih), size: size) }
+    }
+    private func progress(_ now: Date, _ size: WSize) -> some View {
+        WidgetPreview(style: style(.progress), size: size) { TimeProgressView(date: now, style: style(.progress), size: size) }
+    }
+    private func quote(_ now: Date, _ category: QuoteCategory) -> some View {
+        let kind = WidgetKind(rawValue: category.rawValue) ?? .quran
+        return WidgetPreview(style: style(kind), size: .medium) {
+            QuoteView(date: now, style: style(kind), category: category, size: .medium)
+        }
+    }
+
     @ViewBuilder
     private func sections(_ now: Date) -> some View {
-        let settings = model.settings
-        let place = model.settings.place()
-        GallerySection(title: "مواقيت الصلاة", note: "شاشة رئيسية وقفل") {
-            ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: WidgetStyle(kind: .prayer, settings: settings), size: size) {
-                    PrayerView(date: now, style: WidgetStyle(kind: .prayer, settings: settings), place: place, size: size)
-                }
-            }
-        }
-        GallerySection(title: "التاريخ الهجري", note: "شاشة رئيسية وقفل") {
-            ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: WidgetStyle(kind: .hijri, settings: settings), size: size) { HijriView(date: now, style: WidgetStyle(kind: .hijri, settings: settings), size: size) }
-            }
+        GallerySection(title: "الصلاة والتاريخ", note: "شاشة رئيسية وقفل") {
+            prayer(now, .medium)
+            WidgetPair { prayer(now, .small) } second: { hijri(now, .small) }
+            hijri(now, .medium)
         }
         GallerySection(title: "الساعات", note: "رقمية وعقارب") {
-            WidgetPreview(style: WidgetStyle(kind: .analog, settings: settings), size: .small) { AnalogClockView(date: now, style: WidgetStyle(kind: .analog, settings: settings)) }
-            WidgetPreview(style: WidgetStyle(kind: .digital, settings: settings), size: .medium) { DigitalClockView(date: now, style: WidgetStyle(kind: .digital, settings: settings), size: .medium) }
-            WidgetPreview(style: WidgetStyle(kind: .digital, settings: settings), size: .small) { DigitalClockView(date: now, style: WidgetStyle(kind: .digital, settings: settings), size: .small) }
+            WidgetPair { analog(now, .small) } second: { digital(now, .small) }
+            digital(now, .medium)
         }
-        GallerySection(title: "آيات وأذكار", note: "المس لتغيير النص") {
-            ForEach(QuoteCategory.allCases) { category in
-                WidgetPreview(style: WidgetStyle(kind: WidgetKind(rawValue: category.rawValue) ?? .quran, settings: settings), size: .medium) {
-                    QuoteView(date: now, style: WidgetStyle(kind: WidgetKind(rawValue: category.rawValue) ?? .quran, settings: settings), category: category, size: .medium)
-                }
-            }
+        GallerySection(title: "آيات وأحاديث وأذكار", note: "تتقلب وحدها") {
+            ForEach(QuoteCategory.allCases) { quote(now, $0) }
         }
-        GallerySection(title: "السبحة", note: "كل لمسة تسبيحة") {
-            ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: WidgetStyle(kind: .tasbih, settings: settings), size: size) { TasbihView(style: WidgetStyle(kind: .tasbih, settings: settings), size: size) }
-            }
+        GallerySection(title: "السبحة والوقت", note: "كل لمسة تسبيحة") {
+            tasbih(.medium)
+            WidgetPair { tasbih(.small) } second: { progress(now, .small) }
+            progress(now, .medium)
         }
         GallerySection(title: "تقويم الشهر", note: "يبدأ من السبت") {
-            ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: WidgetStyle(kind: .month, settings: settings), size: size) { MonthView(date: now, style: WidgetStyle(kind: .month, settings: settings), size: size) }
-            }
-        }
-        GallerySection(title: "تقدّم الوقت", note: "اليوم والشهر والسنة") {
-            ForEach([WSize.small, .medium], id: \.self) { size in
-                WidgetPreview(style: WidgetStyle(kind: .progress, settings: settings), size: size) { TimeProgressView(date: now, style: WidgetStyle(kind: .progress, settings: settings), size: size) }
-            }
+            month(now, .medium)
+            month(now, .large)
         }
         GallerySection(title: "المقاس الكبير", note: "شاشة رئيسية") {
-            WidgetPreview(style: WidgetStyle(kind: .prayer, settings: settings), size: .large) { PrayerView(date: now, style: WidgetStyle(kind: .prayer, settings: settings), place: place, size: .large) }
-            WidgetPreview(style: WidgetStyle(kind: .month, settings: settings), size: .large) { MonthView(date: now, style: WidgetStyle(kind: .month, settings: settings), size: .large) }
-            WidgetPreview(style: WidgetStyle(kind: .analog, settings: settings), size: .large) { AnalogClockView(date: now, style: WidgetStyle(kind: .analog, settings: settings)) }
+            prayer(now, .large)
+            analog(now, .large)
         }
+    }
+}
+
+/// Two small widgets fill exactly the width of a medium one.
+struct WidgetPair<First: View, Second: View>: View {
+    @ViewBuilder let first: () -> First
+    @ViewBuilder let second: () -> Second
+
+    var body: some View {
+        HStack(spacing: 0) {
+            first()
+            Spacer(minLength: 0)
+            second()
+        }
+        .frame(width: WSize.medium.frame.width * WidgetPreview<EmptyView>.scale)
     }
 }
 
@@ -83,19 +109,16 @@ struct GallerySection<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.title3.bold())
                 Spacer()
                 Text(note).font(.footnote).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 20)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 14) { content() }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 16)
-            }
+            content()
         }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
     }
 }
 

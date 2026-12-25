@@ -2,15 +2,17 @@ import AppIntents
 import SwiftUI
 
 enum ThemeChoice: String, AppEnum, Codable, CaseIterable, Identifiable {
-    case app, nile, siwa, khan, sinai, ink, saffron, mint, hibiscus, custom
+    case app, aurora, frost, nile, siwa, khan, sinai, ink, saffron, mint, hibiscus, custom
     var id: String { rawValue }
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "الثيم"
     static var caseDisplayRepresentations: [ThemeChoice: DisplayRepresentation] = [
         .app: "زي التطبيق",
+        .aurora: "زجاج الشفق",
+        .frost: "زجاج أبيض",
         .nile: "ليل النيل",
         .siwa: "رمال سيوة",
-        .khan: "نحاس خان الخليلي",
+        .khan: "نحاس الخان",
         .sinai: "فيروز سيناء",
         .ink: "حبر وورق",
         .saffron: "زعفران",
@@ -22,9 +24,11 @@ enum ThemeChoice: String, AppEnum, Codable, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .app: return "زي التطبيق"
+        case .aurora: return "زجاج الشفق"
+        case .frost: return "زجاج أبيض"
         case .nile: return "ليل النيل"
         case .siwa: return "رمال سيوة"
-        case .khan: return "نحاس خان الخليلي"
+        case .khan: return "نحاس الخان"
         case .sinai: return "فيروز سيناء"
         case .ink: return "حبر وورق"
         case .saffron: return "زعفران"
@@ -64,18 +68,20 @@ enum FontChoice: String, AppEnum, Codable, CaseIterable, Identifiable {
 }
 
 enum QuoteCategory: String, AppEnum, Codable, CaseIterable, Identifiable {
-    case quran, adhkar, wisdom
+    case quran, hadith, adhkar, wisdom
     var id: String { rawValue }
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "المحتوى"
     static var caseDisplayRepresentations: [QuoteCategory: DisplayRepresentation] = [
         .quran: "آيات",
+        .hadith: "أحاديث",
         .adhkar: "أذكار",
         .wisdom: "حكم"
     ]
     var title: String {
         switch self {
         case .quran: return "آيات"
+        case .hadith: return "أحاديث"
         case .adhkar: return "أذكار"
         case .wisdom: return "حكم"
         }

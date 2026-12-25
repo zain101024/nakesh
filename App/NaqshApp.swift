@@ -12,17 +12,14 @@ struct NaqshApp: App {
                 .environmentObject(model)
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "ar"))
-                .tint(Theme.brand)
+                .tint(model.style.palette.accent)
+                .preferredColorScheme(model.style.palette.isDark ? .dark : .light)
                 .onChange(of: phase) { _, new in
                     if new == .active { model.refreshCounter() }
                     if new == .background { WidgetCenter.shared.reloadAllTimelines() }
                 }
         }
     }
-}
-
-enum Theme {
-    static let brand = Color(hex: 0x0F7C80)
 }
 
 @MainActor
@@ -79,19 +76,61 @@ struct RootView: View {
     }
 }
 
-/// Draws a widget at its real size on the themed background.
+/// The themed glass backdrop, edge to edge behind every screen.
+struct Backdrop: View {
+    @EnvironmentObject private var model: AppModel
+    var body: some View {
+        ThemeBackground(style: model.style, fullScreen: true).ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// Clears the system's opaque layers so the backdrop fills the whole screen.
+    func onBackdrop() -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .background { Backdrop() }
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .modifier(ClearTabBar())
+    }
+
+    func glassRows() -> some View {
+        listRowBackground(Rectangle().fill(.ultraThinMaterial))
+    }
+}
+
+/// iOS 26 draws its own glass tab bar; earlier systems get a thin material.
+struct ClearTabBar: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+        } else {
+            content.toolbarBackground(.ultraThinMaterial, for: .tabBar)
+        }
+    }
+}
+
+/// Draws a widget exactly as on the home screen, sized so a medium one spans the screen.
 struct WidgetPreview<Content: View>: View {
     let style: WidgetStyle
     let size: WSize
     @ViewBuilder let content: () -> Content
 
+    static var scale: CGFloat {
+        let width = min(UIScreen.main.bounds.width, 500)
+        return (width - 32) / WSize.medium.frame.width
+    }
+
     var body: some View {
+        let k = Self.scale
         content()
-            .padding(16)
+            .padding(14)
             .frame(width: size.frame.width, height: size.frame.height)
-            .background(ThemeBackground(style: style))
+            .background { ThemeBackground(style: style) }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .shadow(color: .black.opacity(0.14), radius: 10, y: 5)
+            .scaleEffect(k)
+            .frame(width: size.frame.width * k, height: size.frame.height * k)
+            .shadow(color: .black.opacity(0.22), radius: 14, y: 8)
             .allowsHitTesting(false)
     }
 }

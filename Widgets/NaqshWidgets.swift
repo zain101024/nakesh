@@ -11,6 +11,13 @@ struct NaqshWidgetBundle: WidgetBundle {
         DigitalWidget()
         AnalogWidget()
         QuranWidget()
+        HadithWidget()
+        MoreWidgets().body
+    }
+}
+
+struct MoreWidgets: WidgetBundle {
+    var body: some Widget {
         AdhkarWidget()
         WisdomWidget()
         TasbihWidget()
@@ -33,8 +40,11 @@ enum Schedule {
         let cal = Calendar(identifier: .gregorian)
         switch self {
         case .quotes:
-            let slot = floor(now.timeIntervalSince1970 / 14400)
-            return [now] + (1...6).map { Date(timeIntervalSince1970: (slot + Double($0)) * 14400) }
+            let length = Double(max(1, settings.quoteEvery) * 60)
+            let slot = floor(now.timeIntervalSince1970 / length)
+            // At most an hour of one-minute turns, or a day of slow ones, per refresh.
+            let count = min(60, max(6, Int(86400 / length)))
+            return [now] + (1...count).map { Date(timeIntervalSince1970: (slot + Double($0)) * length) }
         case .prayer:
             let place = settings.place()
             var local = cal
@@ -87,6 +97,19 @@ struct NaqshProvider: TimelineProvider {
 
 // MARK: - Shared chrome
 
+/// The glass rim follows the real corner shape of the widget container.
+struct WidgetPane: View {
+    let style: WidgetStyle
+    var body: some View {
+        ZStack {
+            ThemeBackground(style: style, corner: 0, fullScreen: false, rim: false)
+            if style.settings.isGlass {
+                ContainerRelativeShape().strokeBorder(GlassRim.gradient(strong: true), lineWidth: 1.4)
+            }
+        }
+    }
+}
+
 extension WidgetFamily {
     var wsize: WSize {
         switch self {
@@ -104,11 +127,16 @@ extension WidgetFamily {
 }
 
 extension View {
-    func naqshWidget(_ style: WidgetStyle, accessory: Bool) -> some View {
-        self
+    @ViewBuilder
+    private func fitted(_ size: WSize?) -> some View {
+        if let size { FittedWidget(size: size) { self } } else { self }
+    }
+
+    func naqshWidget(_ style: WidgetStyle, size: WSize?) -> some View {
+        fitted(size)
             .environment(\.layoutDirection, .rightToLeft)
             .containerBackground(for: .widget) {
-                if !accessory { ThemeBackground(style: style) }
+                if size != nil { WidgetPane(style: style) }
             }
     }
 }
@@ -123,6 +151,7 @@ struct PrayerWidget: Widget {
         .configurationDisplayName("مواقيت الصلاة")
         .description("الصلاة القادمة بعدّ تنازلي حي.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryInline, .accessoryCircular, .accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -139,7 +168,7 @@ struct PrayerWidgetView: View {
                 PrayerView(date: entry.date, style: entry.style, place: place, size: family.wsize)
             }
         }
-        .naqshWidget(entry.style, accessory: family.isAccessory)
+        .naqshWidget(entry.style, size: family.isAccessory ? nil : family.wsize)
     }
 
     @ViewBuilder
@@ -195,6 +224,7 @@ struct HijriWidget: Widget {
         .configurationDisplayName("التاريخ الهجري")
         .description("اليوم والتاريخ الهجري والميلادي.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline, .accessoryCircular, .accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -233,7 +263,7 @@ struct HijriWidgetView: View {
                 HijriView(date: entry.date, style: style, size: family.wsize)
             }
         }
-        .naqshWidget(style, accessory: family.isAccessory)
+        .naqshWidget(style, size: family.isAccessory ? nil : family.wsize)
     }
 }
 
@@ -245,6 +275,7 @@ struct MonthWidget: Widget {
         .configurationDisplayName("تقويم الشهر")
         .description("شهر كامل يبدأ من السبت.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
@@ -253,7 +284,7 @@ struct MonthWidgetView: View {
     let entry: NaqshEntry
     var body: some View {
         MonthView(date: entry.date, style: entry.style, size: family.wsize)
-            .naqshWidget(entry.style, accessory: false)
+            .naqshWidget(entry.style, size: family.wsize)
     }
 }
 
@@ -267,6 +298,7 @@ struct DigitalWidget: Widget {
         .configurationDisplayName("ساعة رقمية")
         .description("الوقت بالخط العربي.")
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }
 
@@ -275,19 +307,28 @@ struct DigitalWidgetView: View {
     let entry: NaqshEntry
     var body: some View {
         DigitalClockView(date: entry.date, style: entry.style, size: family.wsize)
-            .naqshWidget(entry.style, accessory: false)
+            .naqshWidget(entry.style, size: family.wsize)
+    }
+}
+
+struct AnalogWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: NaqshEntry
+    var body: some View {
+        AnalogClockView(date: entry.date, style: entry.style)
+            .naqshWidget(entry.style, size: family.wsize)
     }
 }
 
 struct AnalogWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.analog.id, provider: NaqshProvider(kind: .analog, schedule: .minutely)) { entry in
-            AnalogClockView(date: entry.date, style: entry.style)
-                .naqshWidget(entry.style, accessory: false)
+            AnalogWidgetView(entry: entry)
         }
         .configurationDisplayName("ساعة عقارب")
         .description("ساعة بأرقام عربية ونجمة ثمانية.")
         .supportedFamilies([.systemSmall, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
@@ -299,8 +340,21 @@ struct QuranWidget: Widget {
             QuoteWidgetView(entry: entry)
         }
         .configurationDisplayName("آيات قرآنية")
-        .description("يتجدد كل أربع ساعات.")
+        .description("يتقلب وحده حسب المدة التي تختارها.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        .contentMarginsDisabled()
+    }
+}
+
+struct HadithWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.hadith.id, provider: NaqshProvider(kind: .hadith, schedule: .quotes, category: .hadith)) { entry in
+            QuoteWidgetView(entry: entry)
+        }
+        .configurationDisplayName("أحاديث نبوية")
+        .description("يتقلب وحده حسب المدة التي تختارها.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -310,8 +364,9 @@ struct AdhkarWidget: Widget {
             QuoteWidgetView(entry: entry)
         }
         .configurationDisplayName("أذكار")
-        .description("يتجدد كل أربع ساعات.")
+        .description("يتقلب وحده حسب المدة التي تختارها.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -321,8 +376,9 @@ struct WisdomWidget: Widget {
             QuoteWidgetView(entry: entry)
         }
         .configurationDisplayName("حكم وأمثال")
-        .description("يتجدد كل أربع ساعات.")
+        .description("يتقلب وحده حسب المدة التي تختارها.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -334,7 +390,7 @@ struct QuoteWidgetView: View {
         Group {
             if family.isAccessory {
                 Button(intent: NextQuoteIntent(category: entry.category)) {
-                    Text(Quotes.current(entry.category, at: entry.date).text)
+                    Text(Quotes.current(entry.category, at: entry.date, minutes: entry.style.settings.quoteEvery).text)
                         .font(entry.style.font(18, bold: true))
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.5)
@@ -345,7 +401,7 @@ struct QuoteWidgetView: View {
                 QuoteView(date: entry.date, style: entry.style, category: entry.category, size: family.wsize)
             }
         }
-        .naqshWidget(entry.style, accessory: family.isAccessory)
+        .naqshWidget(entry.style, size: family.isAccessory ? nil : family.wsize)
     }
 }
 
@@ -359,6 +415,7 @@ struct TasbihWidget: Widget {
         .configurationDisplayName("سبحة")
         .description("كل لمسة تسبيحة.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -385,7 +442,7 @@ struct TasbihWidgetView: View {
                 TasbihView(style: entry.style, size: family.wsize)
             }
         }
-        .naqshWidget(entry.style, accessory: family.isAccessory)
+        .naqshWidget(entry.style, size: family.isAccessory ? nil : family.wsize)
     }
 }
 
@@ -399,6 +456,7 @@ struct ProgressWidget: Widget {
         .configurationDisplayName("تقدّم الوقت")
         .description("ما مضى من اليوم والشهر والسنة.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -420,6 +478,6 @@ struct ProgressWidgetView: View {
                 TimeProgressView(date: entry.date, style: entry.style, size: family.wsize)
             }
         }
-        .naqshWidget(entry.style, accessory: family.isAccessory)
+        .naqshWidget(entry.style, size: family.isAccessory ? nil : family.wsize)
     }
 }

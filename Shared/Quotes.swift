@@ -24,7 +24,44 @@ enum Quotes {
         Quote(text: "فَاذْكُرُونِي أَذْكُرْكُمْ", source: "البقرة ١٥٢"),
         Quote(text: "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ", source: "آل عمران ١٧٣"),
         Quote(text: "وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ", source: "الطلاق ٣"),
-        Quote(text: "لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ", source: "الزمر ٥٣")
+        Quote(text: "لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ", source: "الزمر ٥٣"),
+        Quote(text: "إِنَّ مَعَ الْعُسْرِ يُسْرًا", source: "الشرح ٦"),
+        Quote(text: "وَاصْبِرْ وَمَا صَبْرُكَ إِلَّا بِاللَّهِ", source: "النحل ١٢٧"),
+        Quote(text: "وَقُولُوا لِلنَّاسِ حُسْنًا", source: "البقرة ٨٣"),
+        Quote(text: "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", source: "البقرة ٢٨٦"),
+        Quote(text: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", source: "البقرة ٢٠١"),
+        Quote(text: "وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ", source: "الشعراء ٨٠"),
+        Quote(text: "رَبِّ اشْرَحْ لِي صَدْرِي", source: "طه ٢٥"),
+        Quote(text: "وَيَسِّرْ لِي أَمْرِي", source: "طه ٢٦"),
+        Quote(text: "إِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ", source: "التوبة ١٢٠"),
+        Quote(text: "وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ", source: "هود ٨٨"),
+        Quote(text: "نَصْرٌ مِّنَ اللَّهِ وَفَتْحٌ قَرِيبٌ", source: "الصف ١٣"),
+        Quote(text: "هَلْ جَزَاءُ الْإِحْسَانِ إِلَّا الْإِحْسَانُ", source: "الرحمن ٦٠"),
+        Quote(text: "قُلْ هُوَ اللَّهُ أَحَدٌ", source: "الإخلاص ١"),
+        Quote(text: "وَاللَّهُ يُحِبُّ الصَّابِرِينَ", source: "آل عمران ١٤٦")
+    ]
+
+    static let hadith: [Quote] = [
+        Quote(text: "إنما الأعمال بالنيات", source: "رواه البخاري"),
+        Quote(text: "الدين النصيحة", source: "رواه مسلم"),
+        Quote(text: "الطهور شطر الإيمان", source: "رواه مسلم"),
+        Quote(text: "لا ضرر ولا ضرار", source: "رواه ابن ماجه"),
+        Quote(text: "خيركم من تعلم القرآن وعلمه", source: "رواه البخاري"),
+        Quote(text: "الكلمة الطيبة صدقة", source: "رواه البخاري"),
+        Quote(text: "يسروا ولا تعسروا، وبشروا ولا تنفروا", source: "رواه البخاري"),
+        Quote(text: "من لا يرحم لا يرحم", source: "رواه البخاري"),
+        Quote(text: "المسلم من سلم المسلمون من لسانه ويده", source: "رواه البخاري"),
+        Quote(text: "لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه", source: "رواه البخاري"),
+        Quote(text: "من كان يؤمن بالله واليوم الآخر فليقل خيرا أو ليصمت", source: "رواه البخاري"),
+        Quote(text: "إن الله جميل يحب الجمال", source: "رواه مسلم"),
+        Quote(text: "تبسمك في وجه أخيك لك صدقة", source: "رواه الترمذي"),
+        Quote(text: "اتق الله حيثما كنت، وأتبع السيئة الحسنة تمحها، وخالق الناس بخلق حسن", source: "رواه الترمذي"),
+        Quote(text: "من سلك طريقا يلتمس فيه علما سهل الله له به طريقا إلى الجنة", source: "رواه مسلم"),
+        Quote(text: "كلكم راع، وكلكم مسئول عن رعيته", source: "رواه البخاري"),
+        Quote(text: "الحياء لا يأتي إلا بخير", source: "رواه البخاري"),
+        Quote(text: "ليس الشديد بالصرعة، إنما الشديد الذي يملك نفسه عند الغضب", source: "رواه البخاري"),
+        Quote(text: "من غشنا فليس منا", source: "رواه مسلم"),
+        Quote(text: "إن الله رفيق يحب الرفق في الأمر كله", source: "رواه البخاري")
     ]
 
     static let adhkar: [Quote] = [
@@ -52,6 +89,7 @@ enum Quotes {
     static func list(_ category: QuoteCategory) -> [Quote] {
         switch category {
         case .quran: return quran
+        case .hadith: return hadith
         case .adhkar: return adhkar
         case .wisdom: return wisdom
         }
@@ -59,11 +97,11 @@ enum Quotes {
 
     static func key(_ category: QuoteCategory) -> String { "quote.\(category.rawValue)" }
 
-    /// Changes every four hours by itself, and once more for each tap.
-    static func current(_ category: QuoteCategory, at date: Date) -> Quote {
+    /// Changes by itself every `minutes`, and once more for each tap.
+    static func current(_ category: QuoteCategory, at date: Date, minutes: Int) -> Quote {
         let items = list(category)
         let taps = Store.defaults.integer(forKey: key(category))
-        let slot = Int(date.timeIntervalSince1970 / 14400)
+        let slot = Int(date.timeIntervalSince1970 / Double(max(1, minutes) * 60))
         return items[(slot + taps) % items.count]
     }
 }
