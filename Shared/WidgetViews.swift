@@ -85,7 +85,7 @@ struct PrayerView: View {
             Spacer(minLength: 0)
             HStack(spacing: 0) {
                 ForEach(m.today.filter { $0.kind != .sunrise }) { item in
-                    column(item, active: item.date == m.next.date)
+                    column(item, active: item.kind == m.next.kind)
                 }
             }
         }
@@ -130,7 +130,7 @@ struct PrayerView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             VStack(spacing: 2) {
                 ForEach(m.today) { item in
-                    row(item, active: item.date == m.next.date)
+                    row(item, active: item.kind == m.next.kind)
                 }
             }
             .frame(maxHeight: .infinity)

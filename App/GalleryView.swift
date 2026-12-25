@@ -8,7 +8,7 @@ struct GalleryView: View {
         NavigationStack {
             TimelineView(.everyMinute) { timeline in
                 ScrollView {
-                    LazyVStack(spacing: 30) {
+                    VStack(spacing: 30) {
                         sections(timeline.date)
                     }
                     .padding(.vertical, 12)
