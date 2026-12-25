@@ -66,12 +66,15 @@ final class AppModel: ObservableObject {
 }
 
 struct RootView: View {
+    /// `-tab 2` on launch opens a given tab; used for automated screenshots.
+    @State private var tab = UserDefaults.standard.integer(forKey: "tab")
+
     var body: some View {
-        TabView {
-            GalleryView().tabItem { Label("الويدجز", systemImage: "square.grid.2x2.fill") }
-            StudioView().tabItem { Label("الاستوديو", systemImage: "paintpalette.fill") }
-            PrayerScreen().tabItem { Label("الصلاة", systemImage: "moon.stars.fill") }
-            TasbihScreen().tabItem { Label("السبحة", systemImage: "circle.dotted.circle") }
+        TabView(selection: $tab) {
+            GalleryView().tabItem { Label("الويدجز", systemImage: "square.grid.2x2.fill") }.tag(0)
+            StudioView().tabItem { Label("الاستوديو", systemImage: "paintpalette.fill") }.tag(1)
+            PrayerScreen().tabItem { Label("الصلاة", systemImage: "moon.stars.fill") }.tag(2)
+            TasbihScreen().tabItem { Label("السبحة", systemImage: "circle.dotted.circle") }.tag(3)
         }
     }
 }
