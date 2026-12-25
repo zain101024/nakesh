@@ -1,0 +1,79 @@
+name: Naqsh
+options:
+  bundleIdPrefix: com.naqsh
+  deploymentTarget: { iOS: "17.0" }
+  developmentLanguage: ar
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+targets:
+  Naqsh:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Shared
+      - path: Fonts
+        excludes: ["*.txt"]
+    dependencies:
+      - target: NaqshWidgets
+        embed: true
+    entitlements:
+      path: App/Naqsh.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.naqsh.widgets]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: نقش
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [ar]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSLocationWhenInUseUsageDescription: نستخدم موقعك لحساب مواقيت الصلاة على جهازك فقط.
+        UIAppFonts: &fonts
+          - Amiri-Regular.ttf
+          - Amiri-Bold.ttf
+          - ArefRuqaa-Regular.ttf
+          - ArefRuqaa-Bold.ttf
+          - ReemKufi.ttf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.naqsh.widgets
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  NaqshWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+      - path: Fonts
+        excludes: ["*.txt"]
+    entitlements:
+      path: Widgets/NaqshWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.naqsh.widgets]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: نقش
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [ar]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        UIAppFonts: *fonts
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.naqsh.widgets.ext
+schemes:
+  Naqsh:
+    build:
+      targets: { Naqsh: all }
