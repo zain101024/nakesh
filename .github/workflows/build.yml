@@ -1,9 +1,13 @@
 name: Build IPA
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build
+  cancel-in-progress: true
 jobs:
   ipa:
     runs-on: macos-15
@@ -36,6 +40,31 @@ jobs:
       - name: Publish release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release create "build-${{ github.run_number }}" Naqsh.ipa --target "$GITHUB_SHA" --title "Naqsh ${{ github.run_number }}" --notes "Unsigned IPA"
+      - name: Simulator screenshots
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']][-1])")
+          xcodebuild -project Naqsh.xcodeproj -scheme Naqsh -destination "id=$UDID" -derivedDataPath simbuild build | grep -E "error:|BUILD"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array ar
+          xcrun simctl install "$UDID" simbuild/Build/Products/Debug-iphonesimulator/Naqsh.app
+          mkdir -p shots
+          for t in 0 1 2 3; do
+            xcrun simctl launch --terminate-running-process "$UDID" com.naqsh.widgets -tab $t
+            sleep 12
+            xcrun simctl io "$UDID" screenshot shots/tab$t.png
+          done
+          xcrun simctl spawn "$UDID" pluginkit -m -p com.apple.widgetkit-extension > shots/extensions.txt 2>&1 || true
+          xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process CONTAINS "Naqsh"' --style compact 2>/dev/null | grep -iE "crash|fatal|fault|error" | tail -60 > shots/log.txt || true
+          ls ~/Library/Logs/DiagnosticReports > shots/crashes.txt 2>&1 || true
+      - name: Save results to the ci-output branch
+        run: |
+          mkdir -p out/shots && cp Naqsh.ipa out/ && cp -R shots/. out/shots/ || true
+          cd out && git init -qb ci-output && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Output of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: build-log, path: build.log }
