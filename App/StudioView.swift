@@ -57,6 +57,7 @@ struct StudioView: View {
                 }
             }
             .padding(.vertical, 6)
+            .padding(.horizontal, 6)
         }
     }
 

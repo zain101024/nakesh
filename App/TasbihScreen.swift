@@ -26,7 +26,7 @@ struct TasbihScreen: View {
                     .accessibilityLabel("تسبيحة، العدد \(model.count)")
                 Spacer()
                 HStack {
-                    Text("اليوم: \(style.digits(model.today))").font(style.font(18)).foregroundStyle(style.palette.soft)
+                    Text(verbatim: "اليوم: \(style.digits(model.today))").font(style.font(18)).foregroundStyle(style.palette.soft)
                     Spacer()
                     Button { model.resetCounter() } label: {
                         Label("تصفير", systemImage: "arrow.counterclockwise").foregroundStyle(style.palette.accent)

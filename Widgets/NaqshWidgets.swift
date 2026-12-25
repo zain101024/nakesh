@@ -202,7 +202,11 @@ struct PrayerWidgetView: View {
             let time = entry.style.time(m.next.date, zone: place.timeZone)
             switch family {
             case .accessoryInline:
-                Label("\(m.next.name) \(time)", systemImage: m.next.kind.symbol)
+                Label {
+                    Text(verbatim: "\(m.next.name) \(time)")
+                } icon: {
+                    Image(systemName: m.next.kind.symbol)
+                }
             case .accessoryCircular:
                 ProgressView(timerInterval: m.previous.date...m.next.date, countsDown: false) {
                     EmptyView()
@@ -258,7 +262,7 @@ struct HijriWidgetView: View {
         Group {
             switch family {
             case .accessoryInline:
-                Text("\(info.weekday) \(style.digits(info.hijriDay)) \(info.hijriMonth)")
+                Text(verbatim: "\(info.weekday) \(style.digits(info.hijriDay)) \(info.hijriMonth)")
             case .accessoryCircular:
                 ZStack {
                     AccessoryWidgetBackground()
@@ -273,8 +277,8 @@ struct HijriWidgetView: View {
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 0) {
                     Text(info.weekday).font(style.font(20, bold: true)).widgetAccentable()
-                    Text("\(style.digits(info.hijriDay)) \(info.hijriMonth) \(style.digits(info.hijriYear))").font(style.font(14))
-                    Text("\(style.digits(info.gregorianDay)) \(info.gregorianMonth)").font(style.font(13)).foregroundStyle(.secondary)
+                    Text(verbatim: "\(style.digits(info.hijriDay)) \(info.hijriMonth) \(style.digits(info.hijriYear))").font(style.font(14))
+                    Text(verbatim: "\(style.digits(info.gregorianDay)) \(info.gregorianMonth)").font(style.font(13)).foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

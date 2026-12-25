@@ -73,7 +73,22 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.naqsh.widgets.ext
+  NaqshUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Naqsh
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: com.naqsh.uitests
 schemes:
   Naqsh:
     build:
       targets: { Naqsh: all }
+  NaqshUITests:
+    build:
+      targets: { Naqsh: all, NaqshUITests: [test] }
+    test:
+      targets: [NaqshUITests]

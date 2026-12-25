@@ -61,7 +61,7 @@ struct PrayerView: View {
     }
 
     private func medium(_ m: PrayerEngine.Moment) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 4) {
             header(m, title: 25)
             Spacer(minLength: 0)
             HStack(spacing: 0) {
@@ -76,7 +76,8 @@ struct PrayerView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(m.next.name).font(style.font(title, bold: true)).foregroundStyle(style.palette.text)
-                Text(place.name).font(style.font(13)).foregroundStyle(style.palette.soft)
+                    .frame(height: title * 1.35)
+                Text(place.name).font(style.font(13)).foregroundStyle(style.palette.soft).frame(height: 17)
             }
             Spacer()
             countdown(m, size: 24)
@@ -87,10 +88,10 @@ struct PrayerView: View {
     }
 
     private func column(_ item: PrayerTime, active: Bool) -> some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 2) {
             Image(systemName: item.kind.symbol).font(.system(size: 13)).frame(height: 16)
-            Text(item.name).font(style.font(13))
-            Text(style.time(item.date, zone: place.timeZone)).font(style.font(15, bold: true))
+            Text(item.name).font(style.font(14)).frame(height: 18)
+            Text(style.time(item.date, zone: place.timeZone)).font(style.font(16, bold: true)).frame(height: 19)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -104,7 +105,7 @@ struct PrayerView: View {
         let info = DateInfo(date, hijriOffset: style.settings.hijriOffset)
         return VStack(spacing: 8) {
             header(m, title: 32)
-            Text("\(info.weekday) \(style.digits(info.hijriDay)) \(info.hijriMonth) \(style.digits(info.hijriYear))")
+            Text(verbatim: "\(info.weekday) \(style.digits(info.hijriDay)) \(info.hijriMonth) \(style.digits(info.hijriYear))")
                 .font(style.font(15))
                 .foregroundStyle(style.palette.soft)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,9 +156,9 @@ struct HijriView: View {
                 medallion(info, side: 112, digit: 52)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(info.weekday).font(style.font(30, bold: true)).foregroundStyle(style.palette.text)
-                    Text("\(info.hijriMonth) \(style.digits(info.hijriYear)) هـ")
+                    Text(verbatim: "\(info.hijriMonth) \(style.digits(info.hijriYear)) هـ")
                         .font(style.font(18)).foregroundStyle(style.palette.accent)
-                    Text("\(style.digits(info.gregorianDay)) \(info.gregorianMonth) \(style.digits(info.gregorianYear))")
+                    Text(verbatim: "\(style.digits(info.gregorianDay)) \(info.gregorianMonth) \(style.digits(info.gregorianYear))")
                         .font(style.font(16)).foregroundStyle(style.palette.soft)
                 }
                 .lineLimit(1)
@@ -205,7 +206,7 @@ struct MonthView: View {
                     Text(info.weekday).font(style.font(17)).foregroundStyle(style.palette.accent)
                     Text(style.digits(info.gregorianDay)).font(style.font(46, bold: true)).foregroundStyle(style.palette.text)
                     Text(info.gregorianMonth).font(style.font(16)).foregroundStyle(style.palette.text)
-                    Text("\(style.digits(info.hijriDay)) \(info.hijriMonth)").font(style.font(12)).foregroundStyle(style.palette.soft)
+                    Text(verbatim: "\(style.digits(info.hijriDay)) \(info.hijriMonth)").font(style.font(12)).foregroundStyle(style.palette.soft)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -218,7 +219,7 @@ struct MonthView: View {
                     Text(info.gregorianMonth).font(style.font(size == .large ? 24 : 14, bold: true)).foregroundStyle(style.palette.text)
                     Spacer()
                     if size == .large {
-                        Text("\(style.digits(info.hijriDay)) \(info.hijriMonth)").font(style.font(16)).foregroundStyle(style.palette.accent)
+                        Text(verbatim: "\(style.digits(info.hijriDay)) \(info.hijriMonth)").font(style.font(16)).foregroundStyle(style.palette.accent)
                     }
                 }
                 .lineLimit(1)
@@ -273,7 +274,7 @@ struct DigitalClockView: View {
                 .font(style.font(size == .small ? 52 : 82, bold: true))
                 .foregroundStyle(style.palette.text)
                 .environment(\.layoutDirection, .leftToRight)
-            Text(size == .small ? info.weekday : "\(info.weekday) \(style.digits(info.gregorianDay)) \(info.gregorianMonth)")
+            Text(verbatim: size == .small ? info.weekday : "\(info.weekday) \(style.digits(info.gregorianDay)) \(info.gregorianMonth)")
                 .font(style.font(size == .small ? 17 : 19))
                 .foregroundStyle(style.palette.accent)
         }
@@ -395,7 +396,7 @@ struct TasbihView: View {
             if size != .small {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Tasbih.phrases[Tasbih.phraseIndex]).font(style.font(24, bold: true)).foregroundStyle(style.palette.text)
-                    Text("اليوم: \(style.digits(Tasbih.total(on: Date())))").font(style.font(15)).foregroundStyle(style.palette.soft)
+                    Text(verbatim: "اليوم: \(style.digits(Tasbih.total(on: Date())))").font(style.font(15)).foregroundStyle(style.palette.soft)
                     Button(intent: TasbihNextIntent()) {
                         Text("الذكر التالي").font(style.font(14)).foregroundStyle(style.palette.accent)
                             .padding(.horizontal, 12).padding(.vertical, 4)

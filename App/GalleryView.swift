@@ -13,6 +13,7 @@ struct GalleryView: View {
                     }
                     .padding(.vertical, 16)
                 }
+                .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "end") ? .bottom : .top)
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("نقش")
@@ -30,7 +31,7 @@ struct GalleryView: View {
         let style = model.style
         let place = model.settings.place()
         GallerySection(title: "مواقيت الصلاة", note: "شاشة رئيسية وقفل") {
-            ForEach(WSize.allCases, id: \.self) { size in
+            ForEach([WSize.small, .medium], id: \.self) { size in
                 WidgetPreview(style: style, size: size) {
                     PrayerView(date: now, style: style, place: place, size: size)
                 }
@@ -59,7 +60,7 @@ struct GalleryView: View {
             }
         }
         GallerySection(title: "تقويم الشهر", note: "يبدأ من السبت") {
-            ForEach(WSize.allCases, id: \.self) { size in
+            ForEach([WSize.small, .medium], id: \.self) { size in
                 WidgetPreview(style: style, size: size) { MonthView(date: now, style: style, size: size) }
             }
         }
@@ -67,6 +68,11 @@ struct GalleryView: View {
             ForEach([WSize.small, .medium], id: \.self) { size in
                 WidgetPreview(style: style, size: size) { TimeProgressView(date: now, style: style, size: size) }
             }
+        }
+        GallerySection(title: "المقاس الكبير", note: "شاشة رئيسية") {
+            WidgetPreview(style: style, size: .large) { PrayerView(date: now, style: style, place: place, size: .large) }
+            WidgetPreview(style: style, size: .large) { MonthView(date: now, style: style, size: .large) }
+            WidgetPreview(style: style, size: .large) { AnalogClockView(date: now, style: style) }
         }
     }
 }

@@ -56,9 +56,13 @@ jobs:
             sleep 12
             xcrun simctl io "$UDID" screenshot shots/tab$t.png
           done
+          xcrun simctl launch --terminate-running-process "$UDID" com.naqsh.widgets -tab 0 -end 1
+          sleep 6
+          xcrun simctl io "$UDID" screenshot shots/end.png
+          TEST_RUNNER_SHOT_DIR="$PWD/shots" xcodebuild test -project Naqsh.xcodeproj -scheme NaqshUITests -destination "id=$UDID" -derivedDataPath simbuild > uitest.log 2>&1 || true
+          grep -E "error:|Test Case|SUCCEEDED|FAILED" uitest.log | tail -20 > shots/uitest.txt || true
           xcrun simctl spawn "$UDID" pluginkit -m -p com.apple.widgetkit-extension > shots/extensions.txt 2>&1 || true
-          xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process CONTAINS "Naqsh"' --style compact 2>/dev/null | grep -iE "crash|fatal|fault|error" | tail -60 > shots/log.txt || true
-          ls ~/Library/Logs/DiagnosticReports > shots/crashes.txt 2>&1 || true
+          ls ~/Library/Logs/DiagnosticReports | grep -i naqsh >> shots/crashes.txt || true
       - name: Save results to the ci-output branch
         run: |
           mkdir -p out/shots && cp Naqsh.ipa out/ && cp -R shots/. out/shots/ || true
